@@ -8,7 +8,7 @@
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0d1117" />
-  <meta name="description" content="Simulador de investimentos: dobre seu patrimônio em 24 meses negociando ações, renda fixa, FIIs, dólar e cripto." />
+  <meta name="description" content="Simulador de investimentos: dobre seu patrimônio negociando ações, renda fixa, FIIs, dólar e cripto." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#mercado">Pular para o mercado</a>
+
   <header class="topbar">
     <div class="brand">
-      <img class="logo" src="icons/icon-192.png" alt="InvestQuest" width="40" height="40" />
+      <img class="logo" src="icons/icon-192.png" alt="" width="40" height="40" />
       <div>
         <h1>InvestQuest</h1>
         <p class="subtitle">Jogo de Investimentos</p>
@@ -32,24 +34,29 @@
 
     <div class="level-box">
       <div class="level-label">Nível <strong id="level">1</strong></div>
-      <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+      <div class="xp-bar" role="progressbar" aria-label="Experiência" aria-valuemin="0" aria-valuemax="100">
+        <div class="xp-fill" id="xpFill"></div>
+      </div>
       <div class="xp-text" id="xpText">0 / 100 XP</div>
     </div>
 
     <div class="top-actions">
       <button id="btnInstall" class="btn btn-install" hidden>📲 Instalar app</button>
-      <button id="btnReset" class="btn btn-ghost" title="Recomeçar o jogo">↺</button>
+      <button id="btnShare" class="btn btn-ghost" title="Copiar resumo do seu recorde">📤</button>
+      <button id="btnReset" class="btn btn-ghost" title="Recomeçar o jogo" aria-label="Reiniciar jogo">↺</button>
     </div>
   </header>
 
+  <p id="shareOk" class="share-ok" hidden aria-live="polite"></p>
+
   <main class="layout">
     <!-- COLUNA ESQUERDA: resumo -->
-    <section class="panel summary">
+    <section class="panel summary" aria-label="Resumo do patrimônio">
       <h2>Seu patrimônio</h2>
 
       <div class="networth">
         <span class="networth-label">Total</span>
-        <span class="networth-value" id="netWorth">R$ 0,00</span>
+        <span class="networth-value" id="netWorth" aria-live="polite">R$ 0,00</span>
         <span class="networth-delta" id="netWorthDelta">—</span>
       </div>
 
@@ -78,6 +85,14 @@
           <span class="stat-label">📉 Maior queda</span>
           <span class="stat-value" id="drawdown">0%</span>
         </div>
+        <div class="stat">
+          <span class="stat-label">📊 Nota do investidor</span>
+          <span class="stat-value" id="notaInvestidor">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">🏦 Dívida</span>
+          <span class="stat-value" id="dividaStat">—</span>
+        </div>
       </div>
 
       <div class="goal">
@@ -96,6 +111,11 @@
         <div id="missions"></div>
       </div>
 
+      <div class="missions-box">
+        <h3>🏅 Conquistas</h3>
+        <div id="achievements" class="achievements"></div>
+      </div>
+
       <div class="chart-wrap">
         <h3>Evolução do patrimônio</h3>
         <canvas id="chart" width="320" height="140"></canvas>
@@ -103,40 +123,46 @@
     </section>
 
     <!-- COLUNA CENTRO: mercado -->
-    <section class="panel market">
+    <section class="panel market" id="mercado" aria-label="Mercado">
       <div class="market-head">
         <h2>Mercado</h2>
         <div class="market-actions">
+          <button id="btnLoan" class="btn btn-ghost" hidden>🏦 Empréstimo</button>
           <button id="btnInfinite" class="btn btn-ghost" hidden>♾️ Continuar infinito</button>
           <button id="btnAdvance" class="btn btn-primary">▶ Avançar 1 mês</button>
         </div>
       </div>
 
-      <div class="cycles" id="cycles"><!-- ciclos por setor --></div>
+      <div class="cycles" id="cycles"></div>
 
-      <div class="notice" id="notice">Bem-vindo!</div>
+      <div class="notice" id="notice" aria-live="polite">Bem-vindo!</div>
 
       <table class="assets-table">
         <thead>
           <tr>
-            <th>Ativo</th>
-            <th>Preço</th>
-            <th>Var. mês</th>
-            <th>Vol.</th>
-            <th>Risco</th>
-            <th>Sua posição</th>
-            <th></th>
+            <th scope="col">Ativo</th>
+            <th scope="col">Preço</th>
+            <th scope="col">Var. mês</th>
+            <th scope="col">Vol.</th>
+            <th scope="col">Risco</th>
+            <th scope="col">Sua posição</th>
+            <th scope="col">Operar</th>
           </tr>
         </thead>
         <tbody id="assetsBody"></tbody>
       </table>
     </section>
 
-    <!-- COLUNA DIREITA: carteira, ranking, histórico -->
-    <section class="panel side">
+    <!-- COLUNA DIREITA: carteira, ordens, ranking, histórico -->
+    <section class="panel side" aria-label="Carteira e ranking">
       <h2>Sua carteira</h2>
       <div id="positions" class="positions">
         <p class="empty">Nenhuma compra ainda.</p>
+      </div>
+
+      <h2 class="side-title">📋 Ordens ativas</h2>
+      <div id="orders" class="orders">
+        <p class="empty">Nenhuma ordem ativa.</p>
       </div>
 
       <h2 class="side-title">🏆 Ranking</h2>
@@ -149,8 +175,8 @@
 
   <!-- MODAL DE NEGOCIAÇÃO -->
   <div class="modal-backdrop" id="modal" hidden>
-    <div class="modal">
-      <button class="modal-close" id="modalClose">✕</button>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" aria-label="Fechar">✕</button>
       <h3 id="modalTitle">Comprar</h3>
       <p class="modal-price">Preço unitário: <strong id="modalPrice">R$ 0,00</strong></p>
       <p class="modal-fees" id="modalFees"></p>
@@ -162,7 +188,23 @@
         <button class="qty-btn" data-q="max" id="qtyMax">Máx</button>
       </div>
 
-      <input type="number" id="modalQty" min="1" step="1" value="1" inputmode="numeric" />
+      <input type="number" id="modalQty" min="1" step="1" value="1" inputmode="numeric" aria-label="Quantidade" />
+
+      <!-- Ordem condicional -->
+      <div class="order-box" id="orderBox" hidden>
+        <label class="order-check">
+          <input type="checkbox" id="orderCheck" />
+          <span>📋 Criar ordem: comprar <strong>se o preço cair até…</strong></span>
+        </label>
+        <div class="order-fields">
+          <label>Preço-alvo
+            <input type="number" id="orderPrice" min="0.01" step="0.01" inputmode="decimal" />
+          </label>
+          <label>Qtd.
+            <input type="number" id="orderQty" min="1" step="1" value="1" inputmode="numeric" />
+          </label>
+        </div>
+      </div>
 
       <div class="modal-total">
         <span>Total <strong id="modalTotal">R$ 0,00</strong></span>
@@ -173,19 +215,58 @@
         <button class="btn btn-primary" id="modalConfirm">Confirmar compra</button>
         <button class="btn btn-ghost" id="modalCancel">Cancelar</button>
       </div>
-      <p class="modal-error" id="modalError"></p>
+      <p class="modal-error" id="modalError" role="alert"></p>
       <p class="modal-avail" id="modalAvail"></p>
     </div>
   </div>
 
-  <!-- MODAL DE ESCOLHA (notícia com decisão) -->
+  <!-- MODAL DE ESCOLHA -->
   <div class="modal-backdrop" id="escolha" hidden>
-    <div class="modal modal-escolha">
-      <span class="escolha-emoji">📰</span>
+    <div class="modal modal-escolha" role="dialog" aria-modal="true" aria-labelledby="escolhaTitulo">
+      <span class="escolha-emoji" aria-hidden="true">📰</span>
       <h3 id="escolhaTitulo">Notícia</h3>
       <p class="escolha-texto" id="escolhaTexto"></p>
       <p class="escolha-ativo" id="escolhaAtivo"></p>
       <div class="escolha-ops" id="escolhaOps"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DE EMPRÉSTIMO -->
+  <div class="modal-backdrop" id="loan" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loanTitulo">
+      <button class="modal-close" id="loanClose" aria-label="Fechar">✕</button>
+      <h3 id="loanTitulo">🏦 Empréstimo</h3>
+      <p class="modal-fees" id="loanMax"></p>
+      <p class="modal-price" id="loanDivida"></p>
+
+      <label class="loan-label" for="loanValue">Valor do empréstimo</label>
+      <input type="number" id="loanValue" min="100" step="100" inputmode="numeric" />
+
+      <div class="modal-actions" style="margin-top:14px">
+        <button class="btn btn-primary" id="loanConfirm">Pegar empréstimo</button>
+        <button class="btn btn-ghost" id="loanPagar" hidden>Amortizar</button>
+      </div>
+      <p class="modal-error" id="loanError" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- MODAL INSTALAR (iOS) -->
+  <div class="modal-backdrop" id="installHelp" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="installTitulo">
+      <button class="modal-close" id="installClose" aria-label="Fechar">✕</button>
+      <h3 id="installTitulo">📲 Instalar InvestQuest</h3>
+      <p class="escolha-texto" id="installTexto"></p>
+      <button class="btn btn-primary" id="installOk" style="width:100%">Entendi</button>
+    </div>
+  </div>
+
+  <!-- INTRO / TELA DE ABERTURA -->
+  <div class="modal-backdrop" id="intro" hidden>
+    <div class="modal modal-intro" role="dialog" aria-modal="true" aria-labelledby="introTitulo">
+      <img class="intro-logo" src="icons/icon-512.png" alt="" width="88" height="88" />
+      <h2 id="introTitulo">A herança do tio Otávio</h2>
+      <p class="intro-texto" id="introTexto"></p>
+      <button class="btn btn-primary" id="introBotao" style="width:100%">Começar</button>
     </div>
   </div>
 

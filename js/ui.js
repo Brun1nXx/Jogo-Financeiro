@@ -1,5 +1,5 @@
 /* ============================================================
-   INVESTQUEST — renderização, modais, gráfico, sons e efeitos
+   INVESTQUEST v3 — renderização, modais, gráfico, sons e efeitos
    ============================================================ */
 
 const $ = (sel) => document.querySelector(sel);
@@ -23,7 +23,10 @@ const Efeitos = (() => {
     } catch (e) { return null; }
   }
 
-  // toca uma sequência de notas: [[freq, inicioSeg, durSeg], ...]
+  function semMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function tocar(notas, tipo = 'sine', volume = 0.08) {
     const ac = ctx();
     if (!ac) return;
@@ -43,18 +46,20 @@ const Efeitos = (() => {
 
   function flashNetWorth(classe) {
     const el = $('#netWorth');
-    if (!el) return;
+    if (!el || semMotion()) return;
     el.classList.remove('flash-pos', 'flash-neg');
-    void el.offsetWidth; // reinicia animação
+    void el.offsetWidth;
     el.classList.add(classe);
     setTimeout(() => el.classList.remove(classe), 700);
   }
 
   function confetti(qtd = 40) {
+    if (semMotion()) return;
     const cores = ['#3fb950', '#58a6ff', '#d29922', '#f0883e', '#bc8cff'];
     for (let i = 0; i < qtd; i++) {
       const d = document.createElement('div');
       d.className = 'confetti';
+      d.setAttribute('aria-hidden', 'true');
       d.style.left = Math.random() * 100 + 'vw';
       d.style.background = cores[Math.floor(Math.random() * cores.length)];
       d.style.animationDelay = Math.random() * 0.5 + 's';
@@ -93,7 +98,7 @@ function renderizar() {
   const investido = eq - state.cash;
   const lucro = lucroTotal();
 
-  // Topo: nível/XP
+  // Nível/XP
   $('#level').textContent = state.level;
   const need = xpNecessario(state.level);
   $('#xpFill').style.width = clamp((state.xp / need) * 100, 0, 100) + '%';
@@ -119,6 +124,15 @@ function renderizar() {
   $('#drawdown').textContent = state.piorDrawdown.toFixed(1) + '%';
   $('#drawdown').className = 'stat-value neg';
 
+  // Nota do investidor (Sharpe)
+  const nota = notaInvestidor();
+  $('#notaInvestidor').textContent = nota == null ? '—' : `${nota}/100`;
+  $('#notaInvestidor').className = 'stat-value ' + (nota == null ? '' : nota >= 60 ? 'pos' : nota < 35 ? 'neg' : '');
+
+  // Dívida
+  $('#dividaStat').textContent = state.divida > 0 ? fmtBRL(state.divida) : '—';
+  $('#dividaStat').className = 'stat-value ' + (state.divida > 0 ? 'neg' : '');
+
   // Fase
   $('#phaseName').textContent = f.nome;
   $('#phaseDesc').textContent = f.descricao;
@@ -133,23 +147,17 @@ function renderizar() {
       ? (state.venceu ? 'Fase concluída!' : 'Tempo esgotado.')
       : `Faltam ${restantes} meses.`;
 
-  // Missões
   renderizarMissoes();
-
-  // Mercado
+  renderizarConquistas();
   renderizarCiclos();
   renderizarMercado();
-
-  // Painéis
   renderizarCarteira();
+  renderizarOrdens();
   renderizarRanking();
   renderizarHistorico();
   desenharGrafico();
-
-  // Aviso / fim de jogo
   renderizarAviso();
 
-  // Seta de fase na topbar
   $('#phaseBadge').textContent = `Fase ${f.id}/${FASES.length}`;
 }
 
@@ -177,19 +185,23 @@ function renderizarAviso() {
 
   if (state.infinito) {
     el.innerHTML = `♾️ <strong>Modo infinito.</strong> Mês ${state.mes - 1} — recorde pessoal: <strong>${fmtBRL(state.recorde)}</strong>.`;
-  } else if (state.mes === 1) {
-    el.innerHTML = `👋 <strong>${faseAtual().nome}:</strong> ${faseAtual().descricao} ` +
+    return;
+  }
+
+  const f = faseAtual();
+  const dica = dicaDoMes(state.mes - 1, state.faseIdx);
+  if (state.mes === 1) {
+    el.innerHTML = `👋 <strong>${f.nome}:</strong> ${f.descricao} ` +
       `Você começa com <strong>${fmtBRL(CONFIG.cashInicial)}</strong>.`;
   } else {
-    const f = faseAtual();
     el.innerHTML = `📅 Mês ${state.mes - 1}/${f.meses} — renda do último mês: <strong>${fmtBRL(state.rendaMes)}</strong> · ` +
       `patrimônio <strong>${fmtBRL(patrimonio())}</strong> de meta ${fmtBRL(f.meta)}.`;
   }
+  if (dica) el.innerHTML += `<br>${dica}`;
 }
 
 function renderizarMissoes() {
-  const box = $('#missions');
-  box.innerHTML = MISSOES.map((m) => {
+  $('#missions').innerHTML = MISSOES.map((m) => {
     const ok = state.missoes[m.id];
     let prog = '';
     if (m.id === 'diversificada' && !ok) {
@@ -197,22 +209,33 @@ function renderizarMissoes() {
     }
     return `
       <div class="mission ${ok ? 'done' : ''}">
-        <span class="mission-check">${ok ? '✅' : '⬜'}</span>
+        <span class="mission-check" aria-hidden="true">${ok ? '✅' : '⬜'}</span>
         <span class="mission-text">${m.texto}${prog}</span>
         <span class="mission-xp">+${m.xp} XP</span>
       </div>`;
   }).join('');
 }
 
-function renderizarCiclos() {
-  const box = $('#cycles');
-  const ativos = Object.keys(SETORES).filter((s) => s !== 'renda-fixa');
-  box.innerHTML = ativos.map((s) => {
-    const c = state.ciclos[s];
-    const cls = c.modo === 'alta' ? 'cycle-up' : c.modo === 'baixa' ? 'cycle-down' : 'cycle-flat';
-    const txt = c.modo === 'neutro' ? 'neutro' : `${c.modo} · ${c.meses}m`;
-    return `<span class="cycle ${cls}" title="${SETORES[s].nome}">${SETORES[s].icone} ${txt}</span>`;
+function renderizarConquistas() {
+  $('#achievements').innerHTML = CONQUISTAS.map((c) => {
+    const ok = state.conquistas.includes(c.id);
+    return `<div class="ach ${ok ? 'unlocked' : 'locked'}" title="${c.nome}: ${c.desc}"
+      aria-label="Conquista ${c.nome}: ${ok ? 'desbloqueada' : 'bloqueada'}">
+      <span class="ach-icone">${ok ? c.icone : '🔒'}</span>
+      <span class="ach-nome">${ok ? c.nome : '???'}</span>
+    </div>`;
   }).join('');
+}
+
+function renderizarCiclos() {
+  $('#cycles').innerHTML = Object.keys(SETORES)
+    .filter((s) => s !== 'renda-fixa' && s !== 'global')
+    .map((s) => {
+      const c = state.ciclos[s];
+      const cls = c.modo === 'alta' ? 'cycle-up' : c.modo === 'baixa' ? 'cycle-down' : 'cycle-flat';
+      const txt = c.modo === 'neutro' ? 'neutro' : `${c.modo} · ${c.meses}m`;
+      return `<span class="cycle ${cls}" title="${SETORES[s].nome}">${SETORES[s].icone} ${txt}</span>`;
+    }).join('');
 }
 
 function renderizarMercado() {
@@ -220,40 +243,56 @@ function renderizarMercado() {
   tbody.innerHTML = '';
 
   ATIVOS.forEach((a) => {
+    const desbloq = ativoDesbloqueado(a);
     const varMes = a.ultimaVar;
     const q = state.posicoes[a.id] || 0;
-    const max = podeComprar(a);
-    const ciclo = state.ciclos[a.setor];
+    const max = desbloq ? podeComprar(a) : 0;
     const riscoClass = a.risco === 'baixo' ? 'risk-baixo' : a.risco === 'medio' ? 'risk-medio' : 'risk-alto';
+    const vm = vsMedia(a.id);
 
+    // badge de oportunidade (vs média histórica)
+    let vsTag = '';
+    if (desbloq && vm != null) {
+      const cls = vm <= -0.03 ? 'vs-opor' : vm >= 0.03 ? 'vs-caro' : 'vs-neutro';
+      vsTag = `<span class="vs-media ${cls}">${fmtPct(vm)} vs média</span>`;
+    }
+
+    const ciclo = state.ciclos[a.setor];
     let cicloTag = '';
-    if (a.setor !== 'renda-fixa' && ciclo.modo !== 'neutro') {
+    if (desbloq && a.setor !== 'renda-fixa' && a.setor !== 'global' && ciclo.modo !== 'neutro') {
       cicloTag = ciclo.modo === 'alta'
         ? '<span class="tag-up" title="Ciclo de alta">🔥</span>'
         : '<span class="tag-down" title="Ciclo de queda">❄️</span>';
     }
 
     const tr = document.createElement('tr');
+    if (!desbloq) tr.classList.add('locked');
+
     tr.innerHTML = `
       <td data-label="Ativo">
         <div class="asset-name">
           <strong>${a.nome} ${cicloTag}</strong>
-          <span>${a.tipo}</span>
+          <span>${a.ticker} · ${a.tipo}</span>
         </div>
       </td>
-      <td data-label="Preço">${fmtBRL(a.preco)}</td>
-      <td data-label="Var. mês" class="change ${varMes === undefined ? '' : varMes >= 0 ? 'pos' : 'neg'}">
-        ${varMes === undefined ? '—' : fmtPct(varMes)}
+      <td data-label="Preço">
+        ${desbloq ? fmtBRL(a.preco) : '🔒 —'}
+        ${vsTag}
       </td>
-      <td data-label="Volatilidade">${(a.vol * 100).toFixed(1)}%</td>
+      <td data-label="Var. mês" class="change ${!desbloq || varMes === undefined ? '' : varMes >= 0 ? 'pos' : 'neg'}">
+        ${!desbloq ? '—' : varMes === undefined ? '—' : fmtPct(varMes)}
+      </td>
+      <td data-label="Volatilidade">${desbloq ? (a.vol * 100).toFixed(1) + '%' : '—'}</td>
       <td data-label="Risco"><span class="risk ${riscoClass}">${a.risco}</span></td>
       <td data-label="Sua posição" class="position-cell">
         ${q > 0 ? `<strong>${q} un.</strong><br>${fmtBRL(q * a.preco)}` : '—'}
       </td>
       <td data-label="Operar">
         <div class="trade-btns">
-          <button class="buy" ${max < 1 ? 'disabled' : ''} data-act="buy" data-id="${a.id}">Comprar</button>
-          <button class="sell" ${q < 1 ? 'disabled' : ''} data-act="sell" data-id="${a.id}">Vender</button>
+          ${desbloq
+            ? `<button class="buy" ${max < 1 ? 'disabled' : ''} data-act="buy" data-id="${a.id}" aria-label="Comprar ${a.nome}">Comprar</button>
+               <button class="sell" ${q < 1 ? 'disabled' : ''} data-act="sell" data-id="${a.id}" aria-label="Vender ${a.nome}">Vender</button>`
+            : `<button class="locked-btn" disabled aria-label="Bloqueado até o nível ${a.desbloqueiaNivel}">🔒 Nível ${a.desbloqueiaNivel}</button>`}
         </div>
       </td>
     `;
@@ -296,6 +335,25 @@ function renderizarCarteira() {
   }).join('');
 }
 
+function renderizarOrdens() {
+  const box = $('#orders');
+  if (!state.ordens.length) {
+    box.innerHTML = '<p class="empty">Nenhuma ordem ativa. Crie uma no modal de compra.</p>';
+    return;
+  }
+  box.innerHTML = state.ordens.map((o, i) => {
+    const a = ATIVOS.find((x) => x.id === o.id);
+    return `
+      <div class="order">
+        <div class="p-name">
+          <strong>${a.nome}</strong>
+          <span>comprar ${o.qtd} un. se chegar a ${fmtBRL(o.alvo)} (hoje: ${fmtBRL(a.preco)})</span>
+        </div>
+        <button class="order-x" data-idx="${i}" aria-label="Cancelar ordem de ${a.nome}">✕</button>
+      </div>`;
+  }).join('');
+}
+
 function renderizarRanking() {
   const eu = { nome: 'Você', avatar: '🎯', pat: patrimonio(), eu: true };
   const lista = [...NPCS.map((n) => ({ nome: n.nome, avatar: n.avatar, pat: state.npcPat[n.id] || CONFIG.cashInicial, eu: false })), eu]
@@ -304,7 +362,7 @@ function renderizarRanking() {
   $('#ranking').innerHTML = lista.map((r, i) => `
     <div class="rank-row ${r.eu ? 'me' : ''}">
       <span class="rank-pos">${i + 1}º</span>
-      <span class="rank-avatar">${r.avatar}</span>
+      <span class="rank-avatar" aria-hidden="true">${r.avatar}</span>
       <span class="rank-name">${r.nome}</span>
       <span class="rank-val ${r.pat >= CONFIG.cashInicial ? 'pos' : 'neg'}">${fmtBRL(r.pat)}</span>
     </div>`).join('');
@@ -353,7 +411,6 @@ function desenharGrafico() {
   const px = (i) => (i / (dados.length - 1)) * (w - 10) + 5;
   const py = (v) => h - 8 - ((v - min) / (max - min || 1)) * (h - 20);
 
-  // linha da meta
   const metaY = py(meta);
   ctx.strokeStyle = 'rgba(210,153,34,0.5)';
   ctx.setLineDash([4, 4]);
@@ -366,7 +423,6 @@ function desenharGrafico() {
   ctx.font = '9px sans-serif';
   ctx.fillText('meta', 6, metaY - 4);
 
-  // curva
   ctx.beginPath();
   dados.forEach((v, i) => (i === 0 ? ctx.moveTo(px(i), py(v)) : ctx.lineTo(px(i), py(v))));
   ctx.strokeStyle = '#3fb950';
@@ -384,13 +440,15 @@ function desenharGrafico() {
 }
 
 /* ============================================================
-   MODAL DE NEGOCIAÇÃO
+   MODAL DE NEGOCIAÇÃO (com ordem condicional)
    ============================================================ */
 let modalAtual = null;
+let ultimoFoco = null;
 
 function abrirModal(id, modo) {
   const a = ATIVOS.find((x) => x.id === id);
   modalAtual = { id, modo };
+  ultimoFoco = document.activeElement;
 
   $('#modalTitle').textContent = (modo === 'buy' ? 'Comprar ' : 'Vender ') + a.nome;
   $('#modalPrice').textContent = fmtBRL(a.preco);
@@ -404,6 +462,15 @@ function abrirModal(id, modo) {
   $('#modalConfirm').textContent = modo === 'buy' ? 'Confirmar compra' : 'Confirmar venda';
   $('#modalQty').value = 1;
   $('#modalError').textContent = '';
+
+  // bloco de ordem condicional (só em compras)
+  $('#orderBox').hidden = modo !== 'buy';
+  if (modo === 'buy') {
+    $('#orderPrice').value = (a.preco * 0.95).toFixed(2);
+    $('#orderQty').value = 1;
+    $('#orderCheck').checked = false;
+    $('#orderBox').classList.remove('active');
+  }
 
   const disp = modo === 'buy' ? podeComprar(a) : (state.posicoes[id] || 0);
   $('#qtyMax').textContent = `Máx (${disp})`;
@@ -419,6 +486,7 @@ function abrirModal(id, modo) {
 function fecharModal() {
   $('#modal').hidden = true;
   modalAtual = null;
+  if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
 }
 
 function atualizarTotalModal() {
@@ -427,9 +495,8 @@ function atualizarTotalModal() {
   const q = Math.max(1, parseInt($('#modalQty').value, 10) || 0);
   const v = modalAtual.modo === 'buy' ? calcularCompra(a, q) : calcularVenda(a, q);
   $('#modalTotal').textContent = fmtBRL(v.total);
-  let extra = [];
-  if (modalAtual.modo === 'buy' && v.taxa > 0.005) extra.push(`taxa ${fmtBRL(v.taxa)}`);
-  if (modalAtual.modo === 'sell' && v.taxa > 0.005) extra.push(`taxa ${fmtBRL(v.taxa)}`);
+  const extra = [];
+  if (v.taxa > 0.005) extra.push(`taxa ${fmtBRL(v.taxa)}`);
   if (modalAtual.modo === 'sell' && v.ir > 0.005) extra.push(`IR ${fmtBRL(v.ir)}`);
   if (modalAtual.modo === 'sell') extra.push(`lucro ${fmtBRL(v.lucro)}`);
   $('#modalBreakdown').textContent = extra.length ? ' = ' + extra.join(' · ') : '';
@@ -438,6 +505,24 @@ function atualizarTotalModal() {
 function confirmarModal() {
   if (!modalAtual) return;
   const q = Math.max(1, parseInt($('#modalQty').value, 10) || 0);
+
+  // ordem condicional marcada?
+  if (modalAtual.modo === 'buy' && $('#orderCheck').checked) {
+    const alvo = parseFloat($('#orderPrice').value);
+    const oq = Math.max(1, parseInt($('#orderQty').value, 10) || 1);
+    if (!alvo || alvo <= 0) {
+      Efeitos.erro();
+      $('#modalError').textContent = 'Informe um preço-alvo válido para a ordem.';
+      return;
+    }
+    state.ordens.push({ id: modalAtual.id, alvo, qtd: oq });
+    adicionarEvento(`📋 Ordem criada: ${oq}× ${ATIVOS.find((x) => x.id === modalAtual.id).nome} se cair a ${fmtBRL(alvo)}.`, 'event');
+    salvar();
+    renderizar();
+    fecharModal();
+    return;
+  }
+
   const ok = modalAtual.modo === 'buy'
     ? comprar(modalAtual.id, q)
     : vender(modalAtual.id, q);
@@ -453,13 +538,13 @@ function confirmarModal() {
 }
 
 /* ============================================================
-   MODAL DE ESCOLHA (notícia com decisão)
+   MODAL DE ESCOLHA
    ============================================================ */
 function abrirEscolha(evento, aoEscolher) {
   $('#escolhaTitulo').textContent = evento.titulo;
   $('#escolhaTexto').textContent = evento.texto;
-  const ativo = ATIVOS.find((a) => a.id === evento.ativo);
-  $('#escolhaAtivo').innerHTML = `Ativo afetado: <strong>${ativo.nome}</strong> (${fmtBRL(ativo.preco)})`;
+  const setor = SETORES[evento.setor];
+  $('#escolhaAtivo').innerHTML = `Setor afetado: <strong>${setor ? setor.nome : 'mercado'}</strong>`;
 
   const box = $('#escolhaOps');
   box.innerHTML = '';
@@ -475,11 +560,85 @@ function abrirEscolha(evento, aoEscolher) {
   });
 
   $('#escolha').hidden = false;
+  box.querySelector('button').focus();
   Efeitos.escolha();
 }
 
 /* ============================================================
-   FLUXO DO BOTÃO AVANÇAR (considera eventos com escolha)
+   MODAL DE EMPRÉSTIMO
+   ============================================================ */
+function abrirEmprestimo() {
+  const max = maximoEmprestimo();
+  $('#loanMax').textContent = `Máximo: ${fmtBRL(max)} (50% do patrimônio)`;
+  $('#loanValue').value = Math.floor(max / 100) * 100 || '';
+  $('#loanValue').max = max;
+  $('#loanDivida').textContent = state.divida > 0
+    ? `Dívida atual: ${fmtBRL(state.divida)} · juros ${(CONFIG.emprestimo.jurosMes * 100).toFixed(1)}% ao mês`
+    : 'Sem dívida. Juros de 2,5% ao mês; sem caixa, o mercado liquida suas posições (margin call!).';
+  $('#loanPagar').hidden = state.divida <= 0;
+  $('#loanPagar').textContent = `Pagar ${fmtBRL(Math.min(state.divida, state.cash))}`;
+  $('#loanError').textContent = '';
+  $('#loan').hidden = false;
+  $('#loanValue').focus();
+}
+
+/* ============================================================
+   INTRO / TELA DE ABERTURA
+   ============================================================ */
+function mostrarIntro() {
+  $('#introTitulo').textContent = INTRO.titulo;
+  $('#introTexto').textContent = INTRO.texto;
+  $('#introBotao').textContent = INTRO.botao;
+  $('#intro').hidden = false;
+  $('#introBotao').focus();
+}
+
+function fecharIntro() {
+  $('#intro').hidden = true;
+  state.introVisto = true;
+  salvar();
+}
+
+/* ============================================================
+   COMPARTILHAR RECORDE
+   ============================================================ */
+function compartilharRecorde() {
+  const codigo = gerarCodigoRecorde();
+  const texto = `📈 InvestQuest — meu recorde!\n` +
+    `Patrimônio: ${fmtBRL(patrimonio())} | Recorde: ${fmtBRL(state.recorde)}\n` +
+    `Nível ${state.level} · ${state.conquistas.length}/${CONQUISTAS.length} conquistas · ${state.totalMesesJogados} meses\n` +
+    `Código: ${codigo}`;
+
+  const ok = $('#shareOk');
+  const copiar = (txt) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt);
+    }
+    return new Promise((res, rej) => {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); res(); } catch (e) { rej(e); }
+      ta.remove();
+    });
+  };
+
+  copiar(texto)
+    .then(() => {
+      ok.hidden = false;
+      ok.textContent = '✅ Recorde copiado para a área de transferência!';
+      setTimeout(() => { ok.hidden = true; }, 3000);
+    })
+    .catch(() => {
+      ok.hidden = false;
+      ok.textContent = '⚠️ Não foi possível copiar automaticamente.';
+      setTimeout(() => { ok.hidden = true; }, 3000);
+    });
+}
+
+/* ============================================================
+   FLUXO DO BOTÃO AVANÇAR
    ============================================================ */
 function tentarAvancar() {
   if (state.fim) return;

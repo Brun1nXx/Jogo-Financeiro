@@ -1,31 +1,40 @@
 /* ============================================================
-   INVESTQUEST — catálogo de ativos, eventos e ciclos de mercado
+   INVESTQUEST v3 — catálogo de ativos (inclui empresas
+   individuais e desbloqueáveis por nível), eventos e ciclos
    ============================================================ */
 
-/* Setores usados pelos ciclos de mercado (renda fixa não cicla) */
+/* Setores usados pelos ciclos de mercado */
 const SETORES = {
-  fundos:  { nome: 'Fundos Imobiliários', icone: '🏠' },
-  acoes:   { nome: 'Ações',               icone: '📈' },
-  cambio:  { nome: 'Câmbio',              icone: '💵' },
-  cripto:  { nome: 'Cripto',              icone: '₿' },
-  'renda-fixa': { nome: 'Renda Fixa',     icone: '🏦' },
+  'renda-fixa': { nome: 'Renda Fixa',          icone: '🏦' },
+  fundos:       { nome: 'Fundos Imobiliários', icone: '🏠' },
+  acoes:        { nome: 'Ações',               icone: '📈' },
+  cambio:       { nome: 'Câmbio',              icone: '💵' },
+  cripto:       { nome: 'Cripto',              icone: '₿' },
+  global:       { nome: 'Global',              icone: '🌍' },
 };
 
 /* Catálogo de ativos
-   drift     = tendência de PREÇO mensal
-   divYield  = renda em CAIXA mensal (juros/dividendos pagos no bolso)
-   vol       = ruído mensal (volatilidade exibida ao jogador)
+   drift           = tendência de PREÇO mensal
+   divYield        = renda em CAIXA mensal (juros/dividendos)
+   vol             = ruído mensal (volatilidade exibida)
+   desbloqueiaNivel = nível mínimo para desbloquear (opcional)
 */
 const ATIVOS_BASE = [
-  { id: 'selic',  nome: 'Tesouro Selic',     tipo: 'Renda fixa',     preco: 145.00, drift: 0.0025, divYield: 0.0050, vol: 0.002, risco: 'baixo', setor: 'renda-fixa', cor: '#2ea043' },
-  { id: 'cdb',    nome: 'CDB 120% CDI',      tipo: 'Renda fixa',     preco: 100.00, drift: 0.0035, divYield: 0.0065, vol: 0.003, risco: 'baixo', setor: 'renda-fixa', cor: '#3fb950' },
-  { id: 'fii',    nome: 'Fundo Imobiliário', tipo: 'Fundos',         preco: 95.00,  drift: 0.0090, divYield: 0.0060, vol: 0.022, risco: 'medio', setor: 'fundos',    cor: '#d29922' },
-  { id: 'acoes',  nome: 'ETF de Ações',      tipo: 'Renda variável', preco: 110.00, drift: 0.0180, divYield: 0.0020, vol: 0.060, risco: 'alto',  setor: 'acoes',     cor: '#58a6ff' },
-  { id: 'dolar',  nome: 'Dólar (USD)',       tipo: 'Câmbio',         preco: 5.20,   drift: 0.0040, divYield: 0,      vol: 0.032, risco: 'medio', setor: 'cambio',    cor: '#bc8cff' },
-  { id: 'cripto', nome: 'Cripto',            tipo: 'Cripto',         preco: 250.00, drift: 0.0330, divYield: 0,      vol: 0.130, risco: 'alto',  setor: 'cripto',    cor: '#f0883e' },
+  { id: 'selic',   nome: 'Tesouro Selic',      ticker: 'SELIC', preco: 145.00, drift: 0.0025, divYield: 0.0050, vol: 0.002, risco: 'baixo',  setor: 'renda-fixa', cor: '#2ea043' },
+  { id: 'cdb',     nome: 'CDB 120% CDI',       ticker: 'CDB',   preco: 100.00, drift: 0.0035, divYield: 0.0065, vol: 0.003, risco: 'baixo',  setor: 'renda-fixa', cor: '#3fb950' },
+  { id: 'fii',     nome: 'Fundo Imobiliário',  ticker: 'HGLG',  preco: 95.00,  drift: 0.0090, divYield: 0.0060, vol: 0.022, risco: 'medio',  setor: 'fundos',    cor: '#d29922' },
+  { id: 'bhz',     nome: 'Banco Horizonte',    ticker: 'BHZ3',  preco: 32.50,  drift: 0.0160, divYield: 0.0040, vol: 0.055, risco: 'alto',   setor: 'acoes',     cor: '#58a6ff' },
+  { id: 'petn',    nome: 'Petróleo Nacional',  ticker: 'PETN4', preco: 38.20,  drift: 0.0150, divYield: 0.0050, vol: 0.065, risco: 'alto',   setor: 'acoes',     cor: '#79c0ff' },
+  { id: 'tvrd',    nome: 'Tech Verde',         ticker: 'TVRD3', preco: 74.90,  drift: 0.0250, divYield: 0,      vol: 0.080, risco: 'alto',   setor: 'acoes',     cor: '#a5d6ff' },
+  { id: 'dolar',   nome: 'Dólar (USD)',        ticker: 'USD',   preco: 5.20,   drift: 0.0040, divYield: 0,      vol: 0.032, risco: 'medio',  setor: 'cambio',    cor: '#bc8cff' },
+  { id: 'cripto',  nome: 'Cripto',             ticker: 'BTC',   preco: 250.00, drift: 0.0330, divYield: 0,      vol: 0.130, risco: 'alto',   setor: 'cripto',    cor: '#f0883e' },
+
+  /* Desbloqueáveis por nível */
+  { id: 'global',  nome: 'Fundo Global',       ticker: 'GLB',   preco: 88.00,  drift: 0.0110, divYield: 0.0030, vol: 0.035, risco: 'medio',  setor: 'global',    cor: '#d2a8ff', desbloqueiaNivel: 3 },
+  { id: 'altcoin', nome: 'Altcoin',            ticker: 'ALT',   preco: 12.40,  drift: 0.0380, divYield: 0,      vol: 0.190, risco: 'alto',   setor: 'cripto',    cor: '#ffa657', desbloqueiaNivel: 6 },
 ];
 
-/* Cópia mutável em uso durante o jogo (preços evoluem aqui) */
+/* Cópia mutável em uso durante o jogo */
 const ATIVOS = ATIVOS_BASE.map((a) => ({ ...a }));
 
 /* Estado inicial dos ciclos por setor */
@@ -34,40 +43,41 @@ const CICLOS_INICIAL = {
   acoes:  { modo: 'neutro', meses: 0 },
   cambio: { modo: 'neutro', meses: 0 },
   cripto: { modo: 'neutro', meses: 0 },
+  global: { modo: 'neutro', meses: 0 },
   'renda-fixa': { modo: 'neutro', meses: 0 },
 };
 
 const CICLO_FORCA = 0.012; // ±1,2% por mês enquanto o ciclo durar
 
-/* Notícias automáticas (sem escolha) */
+/* Notícias automáticas — afetam um SETOR inteiro */
 const EVENTOS = [
-  { txt: '🏛️ Copom sinaliza corte da Selic: títulos públicos sobem.', afeta: 'selic',  forca: 0.018 },
-  { txt: '📉 Copom eleva a Selic: ações recuam com juros altos.',      afeta: 'acoes',  forca: -0.040 },
-  { txt: '🏦 Banco central corta juros: mercado comemora.',           afeta: 'acoes',  forca: 0.045 },
-  { txt: '🌍 Crise geopolítica: investidores correm pro dólar.',       afeta: 'dolar',  forca: 0.035 },
-  { txt: '🔥 Alta do Bitcoin atrai novos investidores.',              afeta: 'cripto', forca: 0.080 },
-  { txt: '🪙 Correção no mercado cripto após alta demais.',           afeta: 'cripto', forca: -0.100 },
-  { txt: '🏠 Setor imobiliário aquece: FIIs em alta.',                afeta: 'fii',    forca: 0.030 },
-  { txt: '🏗️ Incerteza no mercado imobiliário: FIIs recuam.',          afeta: 'fii',    forca: -0.028 },
-  { txt: '💼 Empresas reportam bons resultados: ações em alta.',      afeta: 'acoes',  forca: 0.040 },
-  { txt: '😱 Pânico no mercado: ações em forte queda.',              afeta: 'acoes',  forca: -0.055 },
-  { txt: '💵 Real se fortalece com capital estrangeiro.',             afeta: 'dolar',  forca: -0.028 },
-  { txt: '🌾 Boa safra derruba expectativa de inflação.',             afeta: null,     forca: 0 },
+  { txt: '🏛️ Copom sinaliza corte da Selic: títulos públicos sobem.', setor: 'renda-fixa', forca: 0.015 },
+  { txt: '📉 Copom eleva a Selic: ações recuam com juros altos.',      setor: 'acoes',      forca: -0.035 },
+  { txt: '🏦 Banco central corta juros: mercado comemora.',           setor: 'acoes',      forca: 0.040 },
+  { txt: '🌍 Crise geopolítica: investidores correm pro dólar.',       setor: 'cambio',     forca: 0.035 },
+  { txt: '🔥 Alta do Bitcoin atrai novos investidores.',              setor: 'cripto',     forca: 0.075 },
+  { txt: '🪙 Correção no mercado cripto após alta demais.',           setor: 'cripto',     forca: -0.095 },
+  { txt: '🏠 Setor imobiliário aquece: FIIs em alta.',                setor: 'fundos',     forca: 0.030 },
+  { txt: '🏗️ Incerteza no mercado imobiliário: FIIs recuam.',          setor: 'fundos',     forca: -0.028 },
+  { txt: '💼 Empresas reportam bons resultados: bancos em alta.',      setor: 'acoes',      forca: 0.038 },
+  { txt: '😱 Pânico na bolsa: ações em forte queda.',                 setor: 'acoes',      forca: -0.050 },
+  { txt: '💵 Real se fortalece com capital estrangeiro.',             setor: 'cambio',     forca: -0.028 },
+  { txt: '🌍 Rally global puxa fundos internacionais.',               setor: 'global',     forca: 0.030 },
+  { txt: '🌾 Boa safra derruba expectativa de inflação.',             setor: null,         forca: 0 },
 ];
 
-/* Notícias com ESCOLHA — o jogador decide o rumo antes do mês rodar.
-   opções com `alta`/`baixa` definem o choque aplicado ao ativo. */
+/* Notícias com ESCOLHA — o jogador decide antes do mês rodar */
 const EVENTOS_ESCOLHA = [
   {
-    ativo: 'acoes', titulo: '🏢 Balanço surpreende o mercado',
-    texto: 'A maior empresa do país divulga resultados hoje. O mercado pode reagir forte — para cima ou para baixo.',
+    setor: 'acoes', titulo: '🏢 Balanço surpreende o mercado',
+    texto: 'Banco Horizonte e Petro Nacional divulgam resultados hoje. O setor pode reagir forte — para cima ou para baixo.',
     opcoes: [
       { label: 'Apostar forte', desc: '+14% ou −9%', alta: 0.14, baixa: -0.09 },
       { label: 'Ficar de fora', desc: '+2,5% garantido', alta: 0.025, baixa: 0.025 },
     ],
   },
   {
-    ativo: 'cripto', titulo: '₿ Rumor de adoção institucional',
+    setor: 'cripto', titulo: '₿ Rumor de adoção institucional',
     texto: 'Circular interna vazou: um fundo gigante pode estar comprando Bitcoin. Se for verdade, dispara. Se não, correção.',
     opcoes: [
       { label: 'Entrar com tudo', desc: '+18% ou −12%', alta: 0.18, baixa: -0.12 },
@@ -75,15 +85,15 @@ const EVENTOS_ESCOLHA = [
     ],
   },
   {
-    ativo: 'dolar', titulo: '🌎 Decisão do Fed hoje',
-    texto: 'O Fed anuncia política monetária. Dólar pode disparar ou desabar dependendo do tom da declaração.',
+    setor: 'cambio', titulo: '🌎 Decisão do Fed hoje',
+    texto: 'O Fed anuncia política monetária. O dólar pode disparar ou desabar dependendo do tom da declaração.',
     opcoes: [
       { label: 'Comprar dólares antes', desc: '+9% ou −6%', alta: 0.09, baixa: -0.06 },
       { label: 'Segurar moeda',          desc: '±0% (neutro)', alta: 0, baixa: 0 },
     ],
   },
   {
-    ativo: 'fii', titulo: '🏢 Inquilino bombástico assina contrato',
+    setor: 'fundos', titulo: '🏢 Inquilino bombástico assina contrato',
     texto: 'Um fundo imobiliário está prestes a fechar contrato gigante. Pode valorizar muito — ou a negociação pode desmoronar.',
     opcoes: [
       { label: 'Comprar antes da notícia', desc: '+11% ou −7%', alta: 0.11, baixa: -0.07 },
@@ -91,7 +101,7 @@ const EVENTOS_ESCOLHA = [
     ],
   },
   {
-    ativo: 'acoes', titulo: '⚡ Falha em usina nuclear vizinha',
+    setor: 'acoes', titulo: '⚡ Falha em usina nuclear vizinha',
     texto: 'Notícia de emergência pode derrubar a bolsa inteira... ou pode ser exagero da mídia.',
     opcoes: [
       { label: 'Vender tudo (proteger)', desc: '−4% fixo no setor', alta: -0.04, baixa: -0.04 },

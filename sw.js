@@ -1,5 +1,5 @@
 /* InvestQuest — service worker: cache-first para funcionar offline */
-const CACHE = 'investquest-v1';
+const CACHE = 'investquest-v2';
 const ARQUIVOS = [
   './',
   'index.html',

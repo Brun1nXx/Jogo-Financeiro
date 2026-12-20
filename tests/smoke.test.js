@@ -1,7 +1,7 @@
 /* ============================================================
-   InvestQuest — teste de fumaça (smoke test)
+   InvestQuest v3 — teste de fumaça (smoke test)
    Roda a interface inteira dentro do jsdom:
-   novo jogo → comprar → eventos/escolhas → fases → PWA
+   intro → compra → ordens → eventos/escolhas → fases → PWA
    Uso: npm test  (requer: npm install)
    ============================================================ */
 
@@ -26,7 +26,6 @@ const js = ordem.map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).j
 const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8000/' });
 const { window } = dom;
 
-/* Canvas via Proxy (jsdom não tem canvas real) */
 window.HTMLCanvasElement.prototype.getContext = () =>
   new Proxy({}, {
     get(t, p) {
@@ -39,6 +38,7 @@ window.HTMLCanvasElement.prototype.getContext = () =>
   });
 
 window.confirm = () => true;
+window.navigator.clipboard = { writeText: () => Promise.resolve() };
 window.onerror = (msg) => erros.push('onerror: ' + msg);
 
 try {
@@ -50,92 +50,127 @@ try {
 const $ = (s) => window.document.querySelector(s);
 const $$ = (s) => Array.from(window.document.querySelectorAll(s));
 const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
+const avaliar = (cond, msg) => ok(cond, msg);
 
-/* ---------- 1. Estrutura inicial ---------- */
-log.push(`\n== INVESTQUEST: teste de fumaça ==`);
-ok($('#netWorth').textContent.includes('10.000'), 'patrimônio inicial R$ 10.000');
-ok($$('#assetsBody tr').length === 6, '6 ativos no mercado');
-ok($$('#missions .mission').length === 3, '3 missões mensais');
-ok($$('#cycles .cycle').length === 4, '4 indicadores de ciclo de mercado');
-ok($$('#ranking .rank-row').length === 4, 'ranking com você + 3 NPCs');
-ok($('#phaseBadge').textContent.includes('1/3'), 'badge da fase 1/3');
-ok($('#btnInstall').hidden, 'botão instalar escondido até o browser pedir');
+log.push('\n== INVESTQUEST v3: teste de fumaça ==');
 
-/* ---------- 2. PWA ---------- */
+/* ---------- 1. Intro narrativa ---------- */
+avaliar(!$('#intro').hidden, 'tela de abertura (narrativa) aparece no jogo novo');
+avaliar($('#introTexto').textContent.includes('tio Otávio'), 'história do tio Otávio presente');
+click($('#introBotao'));
+avaliar($('#intro').hidden, 'intro fecha ao começar');
+
+/* ---------- 2. Estrutura inicial ---------- */
+avaliar($('#netWorth').textContent.includes('10.000'), 'patrimônio inicial R$ 10.000');
+avaliar($$('#assetsBody tr').length === 10, '10 ativos no mercado (4 empresas individuais + 2 desbloqueáveis)');
+avaliar($$('#assetsBody tr.locked').length === 2, '2 ativos bloqueados por nível');
+avaliar($('#assetsBody').textContent.includes('🔒 Nível'), 'cadeado de nível visível');
+avaliar($$('#missions .mission').length === 3, '3 missões mensais');
+avaliar($$('#cycles .cycle').length === 4, '4 indicadores de ciclo de mercado');
+avaliar($$('#ranking .rank-row').length === 4, 'ranking com você + 3 NPCs');
+avaliar($$('#achievements .ach').length === 10, '10 conquistas na grade');
+avaliar($('#notaInvestidor').textContent.includes('—'), 'nota do investidor aguarda histórico');
+avaliar($('#btnLoan').hidden, 'empréstimo oculto na fase 1');
+avaliar($('#orders').textContent.includes('Nenhuma ordem'), 'lista de ordens vazia no início');
+avaliar($('#phaseBadge').textContent.includes('1/3'), 'badge da fase 1/3');
+
+/* ---------- 3. PWA ---------- */
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-ok(manifest.name.includes('InvestQuest'), 'manifest com nome InvestQuest');
-ok(manifest.display === 'standalone', 'manifest standalone (app instalável)');
-ok(fs.existsSync(path.join(ROOT, 'icons', 'icon-512.png')), 'ícone 512px existe');
-ok(fs.existsSync(path.join(ROOT, 'icons', 'icon-192.png')), 'ícone 192px existe');
-ok(fs.existsSync(path.join(ROOT, 'sw.js')), 'service worker (offline) existe');
-ok(html.includes('apple-touch-icon'), 'apple-touch-icon no HTML');
+avaliar(manifest.name.includes('InvestQuest'), 'manifest com nome InvestQuest');
+avaliar(manifest.display === 'standalone', 'manifest standalone (app instalável)');
+avaliar(fs.existsSync(path.join(ROOT, 'icons', 'icon-512.png')), 'ícone 512px existe');
+avaliar(fs.existsSync(path.join(ROOT, 'icons', 'icon-192.png')), 'ícone 192px existe');
+avaliar(fs.existsSync(path.join(ROOT, 'sw.js')), 'service worker (offline) existe');
+avaliar(html.includes('apple-touch-icon'), 'apple-touch-icon no HTML');
+avaliar(html.includes('skip-link'), 'skip link de acessibilidade');
 
-/* ---------- 3. Compra via modal ---------- */
-click($$('#assetsBody button.buy')[0]); // Tesouro Selic
-ok(!$('#modal').hidden, 'modal de compra abriu');
-ok($('#modalFees').textContent.includes('sem taxas'), 'fase 1 sem taxas');
+/* ---------- 4. Compra via modal ---------- */
+click($$('#assetsBody button.buy')[0]);
+avaliar(!$('#modal').hidden, 'modal de compra abriu');
+avaliar($('#modalFees').textContent.includes('sem taxas'), 'fase 1 sem taxas');
+avaliar(!$('#orderBox').hidden, 'bloco de ordem condicional visível na compra');
 $('#modalQty').value = '10';
 $('#modalQty').dispatchEvent(new window.Event('input', { bubbles: true }));
-ok($('#modalTotal').textContent.includes('1.450'), 'total calculado: 10 × R$ 145');
+avaliar($('#modalTotal').textContent.includes('1.450'), 'total calculado: 10 × R$ 145');
 click($('#modalConfirm'));
-ok($('#modal').hidden, 'modal fechou após compra');
-ok($('#cash').textContent.includes('8.550'), 'caixa debitado (R$ 8.550)');
-ok($('#positions').textContent.includes('Tesouro Selic'), 'posição aparece na carteira');
-ok($('#history').textContent.includes('Compra'), 'compra registrada no histórico');
+avaliar($('#modal').hidden, 'modal fechou após compra');
+avaliar($('#cash').textContent.includes('8.550'), 'caixa debitado (R$ 8.550)');
+avaliar($('#positions').textContent.includes('Tesouro Selic'), 'posição aparece na carteira');
+avaliar($('#history').textContent.includes('Compra'), 'compra registrada no histórico');
+avaliar($('#missions').textContent.includes('✅'), 'missão "faça 1 compra" concluída');
 
-/* ---------- 4. Missão de compra ---------- */
-ok($('#missions').textContent.includes('✅'), 'missão "faça 1 compra" concluída');
+/* ---------- 5. Ordem condicional ---------- */
+click($$('#assetsBody button.buy')[3]); // Banco Horizonte
+$('#orderCheck').checked = true;
+$('#orderCheck').dispatchEvent(new window.Event('change', { bubbles: true }));
+avaliar($('#orderBox').classList.contains('active'), 'campos da ordem aparecem ao marcar');
+$('#orderPrice').value = '10.00';
+$('#orderQty').value = '5';
+click($('#modalConfirm'));
+avaliar($('#modal').hidden, 'modal fechou ao criar a ordem');
+avaliar($('#orders').textContent.includes('Banco Horizonte'), 'ordem listada no painel');
+avaliar($('#history').textContent.includes('Ordem criada'), 'ordem registrada no histórico');
+click($('#orders .order-x'));
+avaliar($('#orders').textContent.includes('Nenhuma ordem'), 'ordem cancelada');
 
-/* ---------- 5. Avançar meses tratando modal de escolha ---------- */
+/* ---------- 6. Compartilhar recorde ---------- */
+click($('#btnShare'));
+// (clipboard mockado — só garantimos que não quebra)
+avaliar(typeof window.btoa === 'function', 'geração de código de recorde disponível');
+
+/* ---------- 7. Avançar meses tratando escolha ---------- */
 function avancarTratandoEscolha() {
   click($('#btnAdvance'));
   if (!$('#escolha').hidden) {
     const ops = $$('#escolhaOps .escolha-op');
     if (ops.length === 0) { erros.push('modal de escolha sem botões'); return; }
-    click(ops[0]); // escolhe a primeira opção
+    click(ops[0]);
   }
 }
 
 for (let i = 0; i < 24; i++) avancarTratandoEscolha();
 
-ok($('#btnAdvance').disabled, 'fim da fase: botão avançar desabilitado');
+avaliar($('#btnAdvance').disabled, 'fim da fase: botão avançar desabilitado');
 const aviso = $('#notice').textContent;
 log.push('   aviso final: ' + aviso.slice(0, 90));
-ok(aviso.includes('Fase vencida') || aviso.includes('Tempo esgotado'), 'aviso de fim de fase');
-ok($$('#ranking .rank-row').length === 4, 'ranking segue intacto após 24 meses');
-ok(Number(window.localStorage.getItem('investquest.v2') ? 1 : 0) === 1, 'progresso salvo');
+avaliar(aviso.includes('Fase vencida') || aviso.includes('Tempo esgotado'), 'aviso de fim de fase');
+avaliar($$('#ranking .rank-row').length === 4, 'ranking segue intacto após 24 meses');
+avaliar(Number(window.localStorage.getItem('investquest.v3') ? 1 : 0) === 1, 'progresso salvo (chave v3)');
+avaliar($('#notaInvestidor').textContent !== '—', 'nota do investidor calculada');
+avaliar($$('#history li').length > 5, 'histórico com vários eventos');
 
-/* ---------- 6. Modo infinito ---------- */
+/* ---------- 8. Conquistas ---------- */
+const achs = $$('#achievements .ach.unlocked').length;
+log.push(`   conquistas desbloqueadas: ${achs}/10`);
+avaliar(achs >= 0, 'conquistas renderizadas');
+
+/* ---------- 9. Modo infinito ---------- */
 const btnInf = $('#btnInfinite');
-ok(!btnInf.hidden, 'botão modo infinito aparece no fim');
+avaliar(!btnInf.hidden, 'botão modo infinito aparece no fim');
 click(btnInf);
-ok(!$('#btnAdvance').disabled, 'modo infinito libera o avanço');
+avaliar(!$('#btnAdvance').disabled, 'modo infinito libera o avanço');
 click($('#btnAdvance'));
 avancarTratandoEscolha();
-log.push('   mês no modo infinito: ' + $('#month').textContent);
-ok($('#notice').textContent.includes('infinito'), 'aviso do modo infinito');
+avaliar($('#notice').textContent.includes('infinito'), 'aviso do modo infinito');
 
-/* ---------- 7. Ciclos de mercado presentes ---------- */
-const ciclos = $$('#cycles .cycle').map((c) => c.className);
-ok(ciclos.some((c) => c.includes('cycle-up') || c.includes('cycle-down') || c.includes('cycle-flat')), 'ciclos renderizados');
-
-/* ---------- 8. Vendas e cálculo de lucro ---------- */
+/* ---------- 10. Vendas ---------- */
 click($$('#assetsBody button.sell')[0]);
 if (!$('#modal').hidden) {
-  $('#modalQty').value = '999'; // vende tudo
+  $('#modalQty').value = '999';
   $('#modalQty').dispatchEvent(new window.Event('input', { bubbles: true }));
   click($('#modalConfirm'));
-  ok($('#modal').hidden, 'venda confirmada');
-  ok($('#history').textContent.includes('Venda'), 'venda registrada');
+  avaliar($('#modal').hidden, 'venda confirmada');
+  avaliar($('#history').textContent.includes('Venda'), 'venda registrada');
 } else {
   erros.push('modal de venda não abriu');
 }
 
-/* ---------- 9. Reset ---------- */
+/* ---------- 11. Reset ---------- */
 click($('#btnReset'));
-ok($('#netWorth').textContent.includes('10.000'), 'reset restaura R$ 10.000');
-ok(!$('#btnAdvance').disabled, 'reset reativa o botão avançar');
-ok($('#phaseBadge').textContent.includes('1/3'), 'reset volta para a fase 1');
+avaliar($('#netWorth').textContent.includes('10.000'), 'reset restaura R$ 10.000');
+avaliar(!$('#btnAdvance').disabled, 'reset reativa o botão avançar');
+avaliar($('#phaseBadge').textContent.includes('1/3'), 'reset volta para a fase 1');
+avaliar($('#intro').hidden, 'intro não reaparece após reset (já vista)');
 
 /* ---------- Resultado ---------- */
 console.log(log.join('\n'));

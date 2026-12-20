@@ -1,5 +1,6 @@
 /* ============================================================
-   INVESTQUEST — estado do jogo, XP/nível, fases, persistência
+   INVESTQUEST v3 — estado do jogo, XP/nível, fases, conquistas,
+   recorde compartilhável e persistência
    ============================================================ */
 
 let state = null;
@@ -12,22 +13,31 @@ function novoEstado() {
     cash: CONFIG.cashInicial,
     mes: 1,
     faseIdx: 0,
-    faseConcluida: [],        // índices de fases já vencidas
-    infinito: false,          // modo infinito pós-jogo
+    faseConcluida: [],
+    infinito: false,
     fim: false,
     venceu: false,
+    introVisto: false,
 
     posicoes: {},
     custoMedio: {},
+    ordens: [],              // ordens de compra condicionais
+    divida: 0,               // empréstimo em aberto
+    jaPegouEmprestimo: false,
 
     ciclos: JSON.parse(JSON.stringify(CICLOS_INICIAL)),
     npcPat: Object.fromEntries(NPCS.map((n) => [n.id, CONFIG.cashInicial])),
 
-    missoes,                   // missões do mês atual
-    rendaMes: 0,               // juros/dividendos recebidos no último mês
-    recorde: CONFIG.cashInicial, // maior patrimônio já atingido (global)
-    piorDrawdown: 0,           // maior queda desde o pico (em %, negativo)
+    missoes,
+    conquistas: [],          // ids de conquistas desbloqueadas
+    rendaMes: 0,
+    recorde: CONFIG.cashInicial,
+    piorDrawdown: 0,
     picoPatrimonio: CONFIG.cashInicial,
+
+    precosHist: {},          // { idAtivo: [últimos 12 preços] }
+    rets: [],                // retornos mensais da carteira (p/ Sharpe)
+    totalOps: 0,
 
     historico: [],
     equityCurve: [CONFIG.cashInicial],
@@ -41,12 +51,13 @@ function faseAtual() {
   return FASES[Math.min(state.faseIdx, FASES.length - 1)];
 }
 
-function temCorretagem() {
-  return faseAtual().corretagem;
-}
+function temCorretagem() { return faseAtual().corretagem; }
+function temIR() { return faseAtual().ir; }
 
-function temIR() {
-  return faseAtual().ir;
+function emprestimoLiberado() {
+  return state.faseIdx >= CONFIG.emprestimo.liberadoNaFase - 1 ||
+         state.faseConcluida.length > 0 ||
+         state.infinito;
 }
 
 /* ---------- Patrimônio ---------- */
@@ -57,12 +68,28 @@ function patrimonio() {
   }, 0);
 }
 
-function lucroTotal() {
-  return patrimonio() - CONFIG.cashInicial;
-}
+function lucroTotal() { return patrimonio() - CONFIG.cashInicial; }
 
 function ativosDiversificados() {
   return Object.keys(state.posicoes).filter((id) => state.posicoes[id] > 0).length;
+}
+
+function ativoDesbloqueado(a) {
+  return !a.desbloqueiaNivel || state.level >= a.desbloqueiaNivel;
+}
+
+/* ---------- Oportunidade: preço vs média histórica ---------- */
+function mediaHistorica(id) {
+  const serie = state.precosHist[id];
+  if (!serie || serie.length < 3) return null;
+  return serie.reduce((s, v) => s + v, 0) / serie.length;
+}
+
+function vsMedia(id) {
+  const m = mediaHistorica(id);
+  if (m == null) return null;
+  const a = ATIVOS.find((x) => x.id === id);
+  return (a.preco - m) / m;
 }
 
 /* ---------- XP e nível ---------- */
@@ -80,8 +107,17 @@ function ganharXP(qtd, motivo) {
   }
   if (subiu) {
     adicionarEvento(`⭐ Você subiu para o nível ${state.level}! (${motivo})`, 'win');
+    verificarDesbloqueios();
     if (typeof Efeitos !== 'undefined') Efeitos.subirNivel();
   }
+}
+
+function verificarDesbloqueios() {
+  ATIVOS.forEach((a) => {
+    if (a.desbloqueiaNivel && state.level === a.desbloqueiaNivel) {
+      adicionarEvento(`🔓 Novo ativo desbloqueado: ${a.nome} (${a.ticker})!`, 'win');
+    }
+  });
 }
 
 /* ---------- Missões mensais ---------- */
@@ -104,14 +140,25 @@ function verificarMissaoDiversificacao() {
   }
 }
 
+/* ---------- Conquistas ---------- */
+function verificarConquistas() {
+  CONQUISTAS.forEach((c) => {
+    if (state.conquistas.includes(c.id)) return;
+    let ok = false;
+    try { ok = c.test(state); } catch (e) { ok = false; }
+    if (ok) {
+      state.conquistas.push(c.id);
+      adicionarEvento(`🏅 Conquista desbloqueada: ${c.icone} ${c.nome}!`, 'win');
+      ganharXP(25, 'conquista');
+      if (typeof Efeitos !== 'undefined') Efeitos.lucro();
+    }
+  });
+}
+
 /* ---------- Feed de eventos ---------- */
 function adicionarEvento(texto, tipo = 'event') {
-  state.historico.unshift({
-    texto,
-    tipo,
-    data: `Mês ${Math.min(state.mes, 999)}`,
-  });
-  if (state.historico.length > 50) state.historico.pop();
+  state.historico.unshift({ texto, tipo, data: `Mês ${Math.min(state.mes, 999)}` });
+  if (state.historico.length > 60) state.historico.pop();
 }
 
 /* ---------- Recorde e drawdown ---------- */
@@ -123,8 +170,45 @@ function atualizarRecorde() {
   if (dd < state.piorDrawdown) state.piorDrawdown = dd;
 }
 
+/* ---------- Nota do investidor (Sharpe) ---------- */
+function notaInvestidor() {
+  const r = state.rets;
+  if (r.length < 3) return null;
+  const media = r.reduce((s, v) => s + v, 0) / r.length;
+  const variancia = r.reduce((s, v) => s + (v - media) ** 2, 0) / r.length;
+  const desvio = Math.sqrt(variancia);
+  if (desvio < 1e-9) return 50;
+  const sharpeAnual = ((media - CONFIG.riskFreeMes) / desvio) * Math.sqrt(12);
+  // mapeia sharpe de -1 (0 pts) a 2,5 (100 pts)
+  return Math.round(Math.max(0, Math.min(100, ((sharpeAnual + 1) / 3.5) * 100)));
+}
+
+/* ---------- Recorde compartilhável ---------- */
+function gerarCodigoRecorde() {
+  const dados = {
+    v: 3,
+    p: Math.round(patrimonio()),
+    r: Math.round(state.recorde),
+    l: state.level,
+    f: faseAtual().id,
+    c: state.conquistas.length,
+    m: state.totalMesesJogados,
+  };
+  try {
+    return btoa(JSON.stringify(dados));
+  } catch (e) { return ''; }
+}
+
+function lerCodigoRecorde(codigo) {
+  try {
+    const d = JSON.parse(atob(codigo.trim()));
+    if (typeof d.p !== 'number') return null;
+    return d;
+  } catch (e) { return null; }
+}
+
 /* ---------- Persistência ---------- */
-const SAVE_KEY = 'investquest.v2';
+const SAVE_KEY = 'investquest.v3';
 
 function salvar() {
   try {
@@ -139,14 +223,13 @@ function salvar() {
 
 function carregar() {
   try {
+    const antigo = localStorage.getItem('investquest.v2') || localStorage.getItem('jogoFinanceiro.v1');
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) {
-      // migra da v1 se existir
-      const old = localStorage.getItem('jogoFinanceiro.v1');
-      if (!old) return false;
-      const d = JSON.parse(old);
+      if (!antigo) return false;
+      const d = JSON.parse(antigo);
       if (typeof d.cash !== 'number') return false;
-      state = { ...novoEstado(), cash: d.cash, mes: d.mes, posicoes: d.posicoes || {}, custoMedio: d.custoMedio || {}, historico: d.historico || [], equityCurve: d.equityCurve || [CONFIG.cashInicial], xp: d.xp || 0, level: d.level || 1 };
+      state = { ...novoEstado(), ...d, introVisto: true };
       if (Array.isArray(d.precos)) d.precos.forEach((p, i) => { if (ATIVOS[i]) ATIVOS[i].preco = p; });
       return true;
     }
@@ -162,13 +245,14 @@ function carregar() {
 }
 
 function resetar() {
-  localStorage.removeItem(SAVE_KEY);
-  localStorage.removeItem('jogoFinanceiro.v1');
+  [SAVE_KEY, 'investquest.v2', 'jogoFinanceiro.v1'].forEach((k) => localStorage.removeItem(k));
   ATIVOS.forEach((a, i) => {
     a.preco = ATIVOS_BASE[i].preco;
     a.ultimaVar = undefined;
   });
+  const vistoIntro = state ? state.introVisto : false;
   state = novoEstado();
+  state.introVisto = vistoIntro;
   adicionarEvento('🔄 Novo jogo iniciado. Boa sorte!', 'event');
   salvar();
   renderizar();

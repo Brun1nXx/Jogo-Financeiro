@@ -584,3 +584,201 @@ body {
   .modal { padding: 18px; }
   .escolha-ops { gap: 8px; }
 }
+
+/* ============================================================
+   V3 — ordens, conquistas, empréstimo, intro, acessibilidade
+   ============================================================ */
+
+/* Skip link e foco visível */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--blue);
+  color: #fff;
+  padding: 10px 16px;
+  z-index: 100;
+  border-radius: 0 0 8px 0;
+}
+.skip-link:focus { left: 0; }
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.share-ok {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel-2);
+  border: 1px solid var(--green);
+  color: #3fb950;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 60;
+  margin: 0;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45);
+}
+
+/* vs média (oportunidade) */
+.vs-media {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.vs-opor { color: #3fb950; }
+.vs-caro { color: #ff7b72; }
+.vs-neutro { color: var(--muted); }
+
+/* Ativos bloqueados */
+.assets-table tr.locked { opacity: 0.55; }
+.locked-btn {
+  background: var(--panel-2);
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  cursor: not-allowed;
+}
+
+/* Ordem condicional no modal */
+.order-box {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+.order-box.active { border-color: rgba(88,166,255,.5); background: rgba(88,166,255,.07); }
+.order-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.order-check input { width: 17px; height: 17px; accent-color: var(--blue); }
+.order-fields {
+  display: none;
+  gap: 8px;
+  margin-top: 9px;
+}
+.order-box.active .order-fields { display: flex; }
+.order-fields label {
+  flex: 1;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.order-fields input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 8px;
+  font-size: 14px;
+  width: 100%;
+}
+
+/* Lista de ordens */
+.orders { display: flex; flex-direction: column; gap: 7px; }
+.order {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.order .p-name { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.order .p-name span { font-size: 10px; color: var(--muted); }
+.order-x {
+  background: var(--red-soft);
+  border: 1px solid rgba(218,54,51,.4);
+  color: #ff7b72;
+  border-radius: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+/* Conquistas */
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.ach {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 3px;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.ach.unlocked { border-color: rgba(210,153,34,.5); background: rgba(210,153,34,.08); }
+.ach.locked { opacity: 0.5; }
+.ach-icone { font-size: 17px; }
+.ach-nome { font-size: 8px; color: var(--muted); line-height: 1.15; word-break: break-word; }
+.ach.unlocked .ach-nome { color: #e3b341; font-weight: 600; }
+
+/* Empréstimo */
+.loan-label {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+#loanValue {
+  width: 100%;
+  padding: 11px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Intro */
+.modal-intro { text-align: center; max-width: 430px; }
+.intro-logo { border-radius: 20px; margin-bottom: 10px; }
+.modal-intro h2 { padding-right: 0; font-size: 20px; margin: 0 0 10px; }
+.intro-texto {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+  text-align: left;
+  white-space: pre-line;
+  margin: 0 0 18px;
+}
+
+/* Reduzir animações (acessibilidade) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    transition-duration: 0.001s !important;
+  }
+  .confetti { display: none !important; }
+}
+
+/* Conquistas no mobile */
+@media (max-width: 860px) {
+  .achievements { grid-template-columns: repeat(5, 1fr); }
+  .market-actions { flex-wrap: wrap; }
+  .market-actions .btn { min-width: 44px; }
+}
