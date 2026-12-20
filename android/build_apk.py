@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
@@ -87,7 +88,12 @@ def garantir_ferramentas():
             continue
         bruto = TOOLS / (nome + '.bruto')
         baixar(cfg['url'], bruto)
-        if cfg.get('zip'):
+        if cfg.get('tipo') == 'npm':
+            with tarfile.open(bruto, 'r:gz') as arquivo:
+                with arquivo.extractfile(cfg['interno']) as src, open(destino, 'wb') as out:
+                    shutil.copyfileobj(src, out)
+            bruto.unlink()
+        elif cfg.get('zip'):
             with zipfile.ZipFile(bruto) as z:
                 with z.open(cfg['interno']) as src, open(destino, 'wb') as out:
                     shutil.copyfileobj(src, out)
