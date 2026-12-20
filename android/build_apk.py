@@ -32,7 +32,7 @@ DIST = ROOT / 'dist'
 ANDROID = ROOT / 'android'
 
 VERSION = '3.0'
-VERSION_CODE = 3
+VERSION_CODE = int(os.environ.get('APK_VERSION_CODE', '3'))
 APK_NAME = f'InvestQuest-v{VERSION}.apk'
 
 # Fontes das ferramentas (GitHub API — binários commitados em repositórios)
@@ -237,9 +237,19 @@ def assinar_v1(apk: Path, saida: Path):
     work = Path(tempfile.mkdtemp(prefix='sign-'))
     key = work / 'key.pem'
     cert = work / 'cert.pem'
-    run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '7300',
-         '-keyout', str(key), '-out', str(cert),
-         '-subj', '/C=BR/O=InvestQuest/CN=InvestQuest'])
+    signing_key = os.environ.get('APK_SIGNING_PRIVATE_KEY')
+    signing_cert = os.environ.get('APK_SIGNING_CERTIFICATE')
+    if bool(signing_key) != bool(signing_cert):
+        sys.exit('ERRO: defina APK_SIGNING_PRIVATE_KEY e APK_SIGNING_CERTIFICATE juntos')
+    if signing_key and signing_cert:
+        key.write_text(signing_key, encoding='ascii')
+        cert.write_text(signing_cert, encoding='ascii')
+        os.chmod(key, 0o600)
+        os.chmod(cert, 0o600)
+    else:
+        run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '7300',
+             '-keyout', str(key), '-out', str(cert),
+             '-subj', '/C=BR/O=InvestQuest/CN=InvestQuest'])
 
     zin = zipfile.ZipFile(apk)
     entradas = [(i, zin.read(i.filename)) for i in zin.infolist()
