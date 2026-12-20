@@ -1,60 +1,77 @@
-# 📈 Jogo Financeiro
+# 📈 InvestQuest — Jogo de Investimentos
 
-Simulador de investimentos em forma de jogo: você começa com **R$ 10.000** e tem **24 meses** para **dobrar o patrimônio**.
+**InvestQuest** é um simulador de investimentos em forma de jogo: você começa com **R$ 10.000** e precisa crescer seu patrimônio negociando **renda fixa, FIIs, ações, dólar e cripto** — enfrentando ciclos de mercado, notícias com escolhas e adversários no ranking.
 
-## Como jogar
+## ▶ Como jogar
 
-1. **Compre ativos** no mercado (clique em *Comprar*).
-2. Clique em **▶ Avançar 1 mês** — os preços flutuam e notícias podem mover o mercado.
-3. **Venda** quando quiser realizar lucro (ou cortar prejuízo).
-4. Ganhe **XP** com lucros e meses jogados, suba de **nível** e tente bater a meta antes do tempo acabar.
+1. **Compre ativos** no mercado (botão *Comprar*).
+2. **▶ Avançar 1 mês** — preços flutuam, ciclos de alta/queda surgem e notícias podem exigir sua decisão.
+3. **Venda** para realizar lucro (ou cortar prejuízo) e cumpra as **missões mensais** para ganhar XP.
+4. **Suba de nível**, vença as **3 fases** e dispute o **ranking** com Dona Ana, Zé Trader e Cripto Lari.
 
-## Ativos disponíveis
+## 🎯 Fases (dificuldade progressiva)
 
-| Ativo | Risco | Perfil |
-|---|---|---|
-| Tesouro Selic | Baixo | Estável, rendimento baixo |
-| CDB 120% CDI | Baixo | Um pouco acima da Selic |
-| Fundo Imobiliário | Médio | Dividendos e oscilação moderada |
-| ETF de Ações | Alto | Boa rentabilidade, muita oscilação |
-| Dólar (USD) | Médio | Proteção cambial |
-| Cripto | Alto | Maior potencial — e maior risco |
+| Fase | Meta | Prazo | Cobranças |
+|---|---|---|---|
+| 1. Primeiro Passo | R$ 20.000 | 24 meses | — |
+| 2. Mercado à Vista | R$ 23.000 | 24 meses | Corretagem 0,1% |
+| 3. Mestre da B3 | R$ 20.000 | 18 meses | Corretagem + IR 10% no lucro |
 
-## Estratégias (balanceamento simulado com 4.000 partidas)
+> Ao terminar qualquer fase você pode liberar o **modo infinito** e jogar sem limite de tempo atrás do seu recorde.
 
-| Estratégia | Patrimônio médio em 24 meses | Chance de dobrar |
-|---|---|---|
-| 100% Tesouro Selic | R$ 11.964 | ~0% |
-| DCA 50% em ações | R$ 15.454 | ~14% |
-| Carteira diversificada | R$ 16.163 | ~16% |
-| DCA 50% em cripto | R$ 20.045 | ~39% |
+## 📱 Instalar no celular (PWA)
 
-## Rodando localmente
+O InvestQuest é um **app instalável**:
 
-Não há build nem dependências. Basta servir a pasta:
+- **Android/Chrome:** abra o jogo e toque em **📲 Instalar app** (ou menu → *Adicionar à tela inicial*).
+- **iPhone/Safari:** *Compartilhar* → *Adicionar à Tela de Início*.
+- Funciona **offline** (service worker) e abre em tela cheia, sem navegador.
+
+Ícone próprio, nome **InvestQuest** e tema escuro financeiro.
+
+## 🕹️ Mecânicas da v2
+
+- **Ciclos de mercado** 🔥/❄️ por setor (alta ou queda por 2–4 meses) — timing de compra/venda
+- **Notícias com escolha** ⚖️ — decida entre arriscar ou ficar de fora antes do preço rodar
+- **Renda passiva** 💰 — renda fixa e FIIs pagam juros/dividendos em caixa todo mês
+- **Missões mensais** 🎯 — diversificação, operações e lucro realizado dão XP
+- **Ranking vs. NPCs** 🏆 — três estilos de investidor evoluem com o mesmo mercado
+- **Indicadores de risco** — volatilidade de cada ativo e maior queda (drawdown) da partida
+- **Recorde, XP/nível, sons e animações** 🎉
+
+## 🧪 Testes
 
 ```bash
-python3 -m http.server 8000
+npm install
+npm test        # 37 verificações: interface, fases, PWA, persistência
+```
+
+## 🚀 Rodando localmente
+
+```bash
+python3 -m http.server 8000   # ou: npm start
 # abra http://localhost:8000
 ```
 
-## Estrutura
+## 📁 Estrutura
 
 ```
-index.html   — layout da interface
-styles.css   — visual (tema escuro financeiro)
-game.js      — toda a lógica, organizada em blocos numerados (1–15)
-             para facilitar melhorias futuras:
-             1. Configuração/balanceamento
-             2. Catálogo de ativos
-             3. Eventos de mercado
-             4. Estado do jogo
-             8. Lógica de mercado
-             9. Compra e venda
-             11-12. Renderização e gráfico
+index.html        — interface (modais de negociação e de escolha)
+styles.css        — visual + responsividade mobile (tabela vira cards)
+manifest.json     — PWA instalável (nome, ícone, cores)
+sw.js             — service worker (funciona offline)
+icons/            — ícone InvestQuest (192, 512, apple-touch, favicons)
+js/config.js      — CONFIG, fases, NPCs, missões
+js/assets.js      — ativos, ciclos, eventos e notícias com escolha
+js/state.js       — estado, XP/nível, recorde, drawdown, persistência
+js/market.js      — motor do mercado: ciclos, eventos, dividendos, corretagem/IR
+js/ui.js          — renderização, gráfico, sons (Web Audio), animações
+js/main.js        — bindings e PWA
+tests/smoke.test.js
 ```
 
-## Progresso
+## 📋 Roadmap
 
-- [x] **v1** — versão simples: comprar/vender, avançar meses, eventos, XP/nível, meta, gráfico, salvamento automático.
-- [ ] **v2+** — melhorias contínuas conforme sugestões.
+- [x] **v1** — jogo simples: comprar/vender, avançar meses, XP, meta, gráfico
+- [x] **v2** — 12 melhorias + PWA mobile instalável com nome e ícone
+- [ ] **v3** — próximas sugestões do jogador

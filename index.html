@@ -2,19 +2,33 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jogo Financeiro — Simulador de Investimentos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>InvestQuest — Jogo de Investimentos</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="description" content="Simulador de investimentos: dobre seu patrimônio em 24 meses negociando ações, renda fixa, FIIs, dólar e cripto." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="InvestQuest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png" />
+
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo">📈</span>
+      <img class="logo" src="icons/icon-192.png" alt="InvestQuest" width="40" height="40" />
       <div>
-        <h1>Jogo Financeiro</h1>
-        <p class="subtitle">Simulador de investimentos</p>
+        <h1>InvestQuest</h1>
+        <p class="subtitle">Jogo de Investimentos</p>
       </div>
     </div>
+
+    <span class="phase-badge" id="phaseBadge">Fase 1/3</span>
 
     <div class="level-box">
       <div class="level-label">Nível <strong id="level">1</strong></div>
@@ -23,12 +37,13 @@
     </div>
 
     <div class="top-actions">
-      <button id="btnReset" class="btn btn-ghost" title="Recomeçar o jogo">↺ Reiniciar</button>
+      <button id="btnInstall" class="btn btn-install" hidden>📲 Instalar app</button>
+      <button id="btnReset" class="btn btn-ghost" title="Recomeçar o jogo">↺</button>
     </div>
   </header>
 
   <main class="layout">
-    <!-- PAINEL ESQUERDO: resumo -->
+    <!-- COLUNA ESQUERDA: resumo -->
     <section class="panel summary">
       <h2>Seu patrimônio</h2>
 
@@ -52,18 +67,33 @@
           <span class="stat-value" id="profit">R$ 0,00</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Mês atual</span>
-          <span class="stat-value" id="month">1</span>
+          <span class="stat-label">Mês</span>
+          <span class="stat-value" id="month">0 / 24</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">🏆 Recorde</span>
+          <span class="stat-value" id="record">R$ 10.000,00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">📉 Maior queda</span>
+          <span class="stat-value" id="drawdown">0%</span>
         </div>
       </div>
 
       <div class="goal">
+        <div class="phase-name" id="phaseName">Primeiro Passo</div>
+        <p class="phase-desc" id="phaseDesc"></p>
         <div class="goal-head">
-          <span>🎯 Meta: dobrar o patrimônio</span>
+          <span id="goalLabel">Meta: R$ 20.000</span>
           <span id="goalPct">0%</span>
         </div>
         <div class="goal-bar"><div class="goal-fill" id="goalFill"></div></div>
-        <p class="goal-hint" id="goalHint">Faltam 12 meses para a data limite.</p>
+        <p class="goal-hint" id="goalHint"></p>
+      </div>
+
+      <div class="missions-box">
+        <h3>🎯 Missões do mês</h3>
+        <div id="missions"></div>
       </div>
 
       <div class="chart-wrap">
@@ -72,14 +102,19 @@
       </div>
     </section>
 
-    <!-- PAINEL CENTRO: mercado -->
+    <!-- COLUNA CENTRO: mercado -->
     <section class="panel market">
       <div class="market-head">
         <h2>Mercado</h2>
-        <button id="btnAdvance" class="btn btn-primary">▶ Avançar 1 mês</button>
+        <div class="market-actions">
+          <button id="btnInfinite" class="btn btn-ghost" hidden>♾️ Continuar infinito</button>
+          <button id="btnAdvance" class="btn btn-primary">▶ Avançar 1 mês</button>
+        </div>
       </div>
 
-      <div class="notice" id="notice">Bem-vindo! Você começa com <strong>R$ 10.000</strong> e 24 meses para dobrar seu patrimônio.</div>
+      <div class="cycles" id="cycles"><!-- ciclos por setor --></div>
+
+      <div class="notice" id="notice">Bem-vindo!</div>
 
       <table class="assets-table">
         <thead>
@@ -87,23 +122,27 @@
             <th>Ativo</th>
             <th>Preço</th>
             <th>Var. mês</th>
+            <th>Vol.</th>
             <th>Risco</th>
             <th>Sua posição</th>
             <th></th>
           </tr>
         </thead>
-        <tbody id="assetsBody"><!-- preenchido por JS --></tbody>
+        <tbody id="assetsBody"></tbody>
       </table>
     </section>
 
-    <!-- PAINEL DIREITO: carteira -->
-    <section class="panel portfolio">
+    <!-- COLUNA DIREITA: carteira, ranking, histórico -->
+    <section class="panel side">
       <h2>Sua carteira</h2>
       <div id="positions" class="positions">
-        <p class="empty">Nenhuma compra ainda. Escolha um ativo no mercado.</p>
+        <p class="empty">Nenhuma compra ainda.</p>
       </div>
 
-      <h2 class="hist-title">Histórico</h2>
+      <h2 class="side-title">🏆 Ranking</h2>
+      <div id="ranking" class="ranking"></div>
+
+      <h2 class="side-title">📜 Histórico</h2>
       <ul id="history" class="history"><li class="empty">Sem eventos ainda.</li></ul>
     </section>
   </main>
@@ -114,6 +153,7 @@
       <button class="modal-close" id="modalClose">✕</button>
       <h3 id="modalTitle">Comprar</h3>
       <p class="modal-price">Preço unitário: <strong id="modalPrice">R$ 0,00</strong></p>
+      <p class="modal-fees" id="modalFees"></p>
 
       <div class="qty-row">
         <button class="qty-btn" data-q="1">1</button>
@@ -122,11 +162,11 @@
         <button class="qty-btn" data-q="max" id="qtyMax">Máx</button>
       </div>
 
-      <input type="number" id="modalQty" min="1" step="1" value="1" />
+      <input type="number" id="modalQty" min="1" step="1" value="1" inputmode="numeric" />
 
       <div class="modal-total">
-        Total: <strong id="modalTotal">R$ 0,00</strong>
-        <span id="modalAvail"></span>
+        <span>Total <strong id="modalTotal">R$ 0,00</strong></span>
+        <span class="modal-breakdown" id="modalBreakdown"></span>
       </div>
 
       <div class="modal-actions">
@@ -134,9 +174,26 @@
         <button class="btn btn-ghost" id="modalCancel">Cancelar</button>
       </div>
       <p class="modal-error" id="modalError"></p>
+      <p class="modal-avail" id="modalAvail"></p>
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <!-- MODAL DE ESCOLHA (notícia com decisão) -->
+  <div class="modal-backdrop" id="escolha" hidden>
+    <div class="modal modal-escolha">
+      <span class="escolha-emoji">📰</span>
+      <h3 id="escolhaTitulo">Notícia</h3>
+      <p class="escolha-texto" id="escolhaTexto"></p>
+      <p class="escolha-ativo" id="escolhaAtivo"></p>
+      <div class="escolha-ops" id="escolhaOps"></div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/market.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

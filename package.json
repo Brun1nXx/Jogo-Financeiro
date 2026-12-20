@@ -1,0 +1,13 @@
+{
+  "name": "investquest",
+  "version": "2.0.0",
+  "description": "InvestQuest — jogo/simulador de investimentos (PWA)",
+  "scripts": {
+    "test": "node tests/smoke.test.js",
+    "start": "python3 -m http.server 8000"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
