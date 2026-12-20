@@ -1,0 +1,66 @@
+name: Build and publish latest APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-apk
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build signed APK
+        env:
+          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
+          APK_SIGNING_CERTIFICATE: ${{ secrets.APK_SIGNING_CERTIFICATE }}
+        run: |
+          if [ -z "$APK_SIGNING_PRIVATE_KEY" ] || [ -z "$APK_SIGNING_CERTIFICATE" ]; then
+            echo "Configure os secrets APK_SIGNING_PRIVATE_KEY e APK_SIGNING_CERTIFICATE para publicar atualizações instaláveis." >&2
+            exit 1
+          fi
+          echo "APK_VERSION_CODE=$((3 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          python3 android/build_apk.py
+          cp dist/InvestQuest-v3.0.apk dist/InvestQuest-latest.apk
+
+      - name: Publish stable download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="APK atualizado automaticamente do commit ${GITHUB_SHA} (build ${GITHUB_RUN_NUMBER})."
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest dist/InvestQuest-latest.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit latest --title "InvestQuest — APK mais recente" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create latest dist/InvestQuest-latest.apk \
+              --title "InvestQuest — APK mais recente" \
+              --notes "$notes" \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi

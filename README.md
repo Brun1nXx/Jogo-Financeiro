@@ -11,6 +11,12 @@ python3 android/build_apk.py
 # → dist/InvestQuest-v3.0.apk  (~2 MB)
 ```
 
+O APK mais recente da branch `main` é publicado automaticamente após cada atualização:
+[**Baixar APK mais recente**](https://github.com/Brun1nXx/Jogo-Financeiro/releases/latest/download/InvestQuest-latest.apk).
+O link é estável; é necessário ter acesso ao repositório para baixar. As versões publicadas
+usam a mesma assinatura e um código de versão crescente, permitindo instalar por cima e
+preservar os dados do app.
+
 Transferir o arquivo para o celular e abrir (ativar *"fontes desconhecidas"*). Também é instalável pelo navegador como **PWA** (ver abaixo).
 
 > O build usa ferramentas do Android baixadas do GitHub (ECJ, aapt2, D8, android.jar) — sem Android SDK. Cache em `.apk-tools/`.
