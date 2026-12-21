@@ -87,6 +87,8 @@ python3 android/build_apk.py
 
 O arquivo gerado fica em `dist/InvestQuest-v3.0.apk`. A publicação da versão estável `InvestQuest-latest.apk` é feita automaticamente pela Actions após alterações na branch `main`.
 
+Para publicar o APK, configure nos secrets do repositório (`Settings` → `Secrets and variables` → `Actions`) o par original de assinatura: `APK_SIGNING_PRIVATE_KEY` deve conter a chave privada PEM sem senha e `APK_SIGNING_CERTIFICATE` o certificado X.509 PEM correspondente. Cole o conteúdo completo dos arquivos, incluindo as linhas `BEGIN`/`END`, sem aspas nem codificação Base64. Não compartilhe esses arquivos nem os adicione ao repositório. Manter o mesmo par é necessário para que o Android aceite futuras atualizações sobre instalações existentes.
+
 ### Estrutura do projeto
 
 ```text

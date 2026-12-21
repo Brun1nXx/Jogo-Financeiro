@@ -238,6 +238,25 @@ def empacotar(work: Path, dex: Path) -> Path:
     return saida
 
 
+def validar_credenciais_assinatura(key: Path, cert: Path):
+    chave_publica = subprocess.run(
+        ['openssl', 'pkey', '-in', str(key), '-pubout'],
+        capture_output=True, text=True,
+    )
+    if chave_publica.returncode != 0:
+        sys.exit('ERRO: APK_SIGNING_PRIVATE_KEY inválida. Configure a chave privada original em PEM, sem senha.')
+
+    certificado_publico = subprocess.run(
+        ['openssl', 'x509', '-in', str(cert), '-pubkey', '-noout'],
+        capture_output=True, text=True,
+    )
+    if certificado_publico.returncode != 0:
+        sys.exit('ERRO: APK_SIGNING_CERTIFICATE inválido. Configure o certificado X.509 original em PEM.')
+
+    if chave_publica.stdout != certificado_publico.stdout:
+        sys.exit('ERRO: APK_SIGNING_PRIVATE_KEY e APK_SIGNING_CERTIFICATE não formam o mesmo par.')
+
+
 def assinar_v1(apk: Path, saida: Path):
     log('assinando APK (v1 JAR signing, RSA 2048 + SHA-256)…')
     work = Path(tempfile.mkdtemp(prefix='sign-'))
@@ -256,6 +275,8 @@ def assinar_v1(apk: Path, saida: Path):
         run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '7300',
              '-keyout', str(key), '-out', str(cert),
              '-subj', '/C=BR/O=InvestQuest/CN=InvestQuest'])
+
+    validar_credenciais_assinatura(key, cert)
 
     zin = zipfile.ZipFile(apk)
     entradas = [(i, zin.read(i.filename)) for i in zin.infolist()

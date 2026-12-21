@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "description": "InvestQuest — jogo/simulador de investimentos (PWA)",
   "scripts": {
-    "test": "node tests/smoke.test.js && node tests/balance.test.js",
+    "test": "node tests/smoke.test.js && node tests/balance.test.js && python3 tests/signing_credentials.test.py",
     "test:smoke": "node tests/smoke.test.js",
     "test:balance": "node tests/balance.test.js",
     "start": "python3 -m http.server 8000"
