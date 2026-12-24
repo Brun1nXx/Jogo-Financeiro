@@ -1,7 +1,10 @@
+import base64
 import importlib.util
+import os
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 
@@ -53,6 +56,43 @@ class SigningCredentialsTests(unittest.TestCase):
 
         with self.assertRaisesRegex(SystemExit, 'CERTIFICATE inválido'):
             BUILD_APK.validar_credenciais_assinatura(self.key, invalid_cert)
+
+    def test_signed_apk_has_valid_manifest_digests(self):
+        source = self.directory / 'unsigned.apk'
+        signed = self.directory / 'signed.apk'
+        with zipfile.ZipFile(source, 'w') as archive:
+            archive.writestr('AndroidManifest.xml', b'<manifest />')
+
+        old_key = os.environ.get('APK_SIGNING_PRIVATE_KEY')
+        old_cert = os.environ.get('APK_SIGNING_CERTIFICATE')
+        os.environ['APK_SIGNING_PRIVATE_KEY'] = self.key.read_text(encoding='ascii')
+        os.environ['APK_SIGNING_CERTIFICATE'] = self.cert.read_text(encoding='ascii')
+        try:
+            BUILD_APK.assinar_v1(source, signed)
+        finally:
+            if old_key is None:
+                os.environ.pop('APK_SIGNING_PRIVATE_KEY', None)
+            else:
+                os.environ['APK_SIGNING_PRIVATE_KEY'] = old_key
+            if old_cert is None:
+                os.environ.pop('APK_SIGNING_CERTIFICATE', None)
+            else:
+                os.environ['APK_SIGNING_CERTIFICATE'] = old_cert
+
+        with zipfile.ZipFile(signed) as archive:
+            self.assertEqual(
+                archive.namelist()[:3],
+                ['META-INF/MANIFEST.MF', 'META-INF/CERT.SF', 'META-INF/CERT.RSA'],
+            )
+            manifest = archive.read('META-INF/MANIFEST.MF')
+        digests = [
+            line.partition(b': ')[2]
+            for line in manifest.splitlines()
+            if line.startswith(b'SHA-256-Digest: ')
+        ]
+        self.assertTrue(digests)
+        for digest in digests:
+            self.assertEqual(len(base64.b64decode(digest, validate=True)), 32)
 
 
 if __name__ == '__main__':

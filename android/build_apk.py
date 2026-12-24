@@ -291,7 +291,7 @@ def assinar_v1(apk: Path, saida: Path):
     secoes = {}
     for info, data in entradas:
         digest = b64(hashlib.sha256(data).digest())
-        sec = f'Name: {info.filename}\r\nSHA-256-Digest: {digest}\r\n\r\n'.encode()
+        sec = f'Name: {info.filename}\r\nSHA-256-Digest: {digest.decode("ascii")}\r\n\r\n'.encode()
         secoes[info.filename] = sec
         manifest += sec
 
@@ -310,11 +310,11 @@ def assinar_v1(apk: Path, saida: Path):
          '-signer', str(cert), '-inkey', str(key), '-nodetach', '-noattr'])
 
     with zipfile.ZipFile(apk) as zin, zipfile.ZipFile(saida, 'w', zipfile.ZIP_DEFLATED) as zout:
-        for info, data in entradas:
-            zout.writestr(info, data)
         zout.writestr('META-INF/MANIFEST.MF', manifest, zipfile.ZIP_DEFLATED)
         zout.writestr('META-INF/CERT.SF', sf, zipfile.ZIP_DEFLATED)
         zout.writestr('META-INF/CERT.RSA', rsa_path.read_bytes(), zipfile.ZIP_DEFLATED)
+        for info, data in entradas:
+            zout.writestr(info, data)
 
     shutil.rmtree(work, ignore_errors=True)
 
