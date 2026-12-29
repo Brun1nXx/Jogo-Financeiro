@@ -107,7 +107,8 @@ function renderizar() {
   // Patrimônio
   $('#netWorth').textContent = fmtBRL(eq);
 
-  const prev = state.equityCurve[state.equityCurve.length - 2] ?? CONFIG.cashInicial;
+  const previous = state.equityCurve[state.equityCurve.length - 2];
+  const prev = previous == null ? CONFIG.cashInicial : previous;
   const delta = eq - prev;
   const deltaEl = $('#netWorthDelta');
   deltaEl.textContent = (delta >= 0 ? '▲ ' : '▼ ') + fmtBRL(Math.abs(delta)) + ' no último mês';
@@ -356,7 +357,8 @@ function renderizarOrdens() {
 
 function renderizarRanking() {
   const eu = { nome: 'Você', avatar: '🎯', pat: patrimonio(), eu: true };
-  const lista = [...NPCS.map((n) => ({ nome: n.nome, avatar: n.avatar, pat: state.npcPat[n.id] || CONFIG.cashInicial, eu: false })), eu]
+  const lista = NPCS.map((n) => ({ nome: n.nome, avatar: n.avatar, pat: state.npcPat[n.id] || CONFIG.cashInicial, eu: false }))
+    .concat([eu])
     .sort((a, b) => b.pat - a.pat);
 
   $('#ranking').innerHTML = lista.map((r, i) => `
@@ -406,8 +408,8 @@ function desenharGrafico() {
     return;
   }
 
-  const min = Math.min(...dados, CONFIG.cashInicial) * 0.97;
-  const max = Math.max(...dados, meta) * 1.03;
+  const min = dados.reduce((valor, atual) => Math.min(valor, atual), CONFIG.cashInicial) * 0.97;
+  const max = dados.reduce((valor, atual) => Math.max(valor, atual), meta) * 1.03;
   const px = (i) => (i / (dados.length - 1)) * (w - 10) + 5;
   const py = (v) => h - 8 - ((v - min) / (max - min || 1)) * (h - 20);
 

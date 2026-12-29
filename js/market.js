@@ -93,7 +93,8 @@ function processarDividendos() {
 function processarNPCs(varPreco) {
   NPCS.forEach((n) => {
     let retorno = 0;
-    Object.entries(n.alloc).forEach(([id, peso]) => {
+    Object.keys(n.alloc).forEach((id) => {
+      const peso = n.alloc[id];
       const a = ATIVOS.find((x) => x.id === id);
       if (a) retorno += peso * ((varPreco[id] || 0) + a.divYield);
     });

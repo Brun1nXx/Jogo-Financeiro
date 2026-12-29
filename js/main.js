@@ -104,7 +104,7 @@ function bindPWA() {
     btn.hidden = false;
   });
 
-  btn.addEventListener('click', async () => {
+  btn.addEventListener('click', () => {
     if (ehIOS) {
       // iOS não dispara beforeinstallprompt — mostra instruções
       $('#installTexto').textContent =
@@ -115,9 +115,10 @@ function bindPWA() {
     }
     if (!promptInstalacao) return;
     promptInstalacao.prompt();
-    const { outcome } = await promptInstalacao.userChoice;
-    if (outcome === 'accepted') btn.hidden = true;
-    promptInstalacao = null;
+    promptInstalacao.userChoice.then((choice) => {
+      if (choice.outcome === 'accepted') btn.hidden = true;
+      promptInstalacao = null;
+    });
   });
 
   window.addEventListener('appinstalled', () => { btn.hidden = true; });
