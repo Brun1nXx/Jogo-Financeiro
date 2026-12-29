@@ -26,7 +26,10 @@ function novoEstado() {
     jaPegouEmprestimo: false,
 
     ciclos: JSON.parse(JSON.stringify(CICLOS_INICIAL)),
-    npcPat: Object.fromEntries(NPCS.map((n) => [n.id, CONFIG.cashInicial])),
+    npcPat: NPCS.reduce((patrimonios, n) => {
+      patrimonios[n.id] = CONFIG.cashInicial;
+      return patrimonios;
+    }, {}),
 
     missoes,
     conquistas: [],          // ids de conquistas desbloqueadas
@@ -176,7 +179,7 @@ function notaInvestidor() {
   const r = state.rets;
   if (r.length < 3) return null;
   const media = r.reduce((s, v) => s + v, 0) / r.length;
-  const variancia = r.reduce((s, v) => s + (v - media) ** 2, 0) / r.length;
+  const variancia = r.reduce((s, v) => s + Math.pow(v - media, 2), 0) / r.length;
   const desvio = Math.sqrt(variancia);
   if (desvio < 1e-9) return 50;
   const sharpeAnual = ((media - CONFIG.riskFreeMes) / desvio) * Math.sqrt(12);
@@ -213,11 +216,10 @@ const SAVE_KEY = 'investquest.v3';
 
 function salvar() {
   try {
-    const dados = JSON.stringify({
-      ...state,
+    const dados = JSON.stringify(Object.assign({}, state, {
       precos: ATIVOS.map((a) => a.preco),
-      vars: ATIVOS.map((a) => a.ultimaVar ?? null),
-    });
+      vars: ATIVOS.map((a) => a.ultimaVar == null ? null : a.ultimaVar),
+    }));
     localStorage.setItem(SAVE_KEY, dados);
   } catch (e) { /* segue sem salvar */ }
 }
@@ -230,13 +232,13 @@ function carregar() {
       if (!antigo) return false;
       const d = JSON.parse(antigo);
       if (typeof d.cash !== 'number') return false;
-      state = { ...novoEstado(), ...d, introVisto: true };
+      state = Object.assign(novoEstado(), d, { introVisto: true });
       if (Array.isArray(d.precos)) d.precos.forEach((p, i) => { if (ATIVOS[i]) ATIVOS[i].preco = p; });
       return true;
     }
     const d = JSON.parse(raw);
     if (typeof d.cash !== 'number') return false;
-    state = { ...novoEstado(), ...d };
+    state = Object.assign(novoEstado(), d);
     if (Array.isArray(d.precos)) d.precos.forEach((p, i) => { if (ATIVOS[i]) ATIVOS[i].preco = p; });
     if (Array.isArray(d.vars)) d.vars.forEach((v, i) => { if (ATIVOS[i] && v != null) ATIVOS[i].ultimaVar = v; });
     return true;

@@ -35,7 +35,7 @@ const ATIVOS_BASE = [
 ];
 
 /* Cópia mutável em uso durante o jogo */
-const ATIVOS = ATIVOS_BASE.map((a) => ({ ...a }));
+const ATIVOS = ATIVOS_BASE.map((a) => Object.assign({}, a));
 
 /* Estado inicial dos ciclos por setor */
 const CICLOS_INICIAL = {
