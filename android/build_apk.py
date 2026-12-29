@@ -259,7 +259,7 @@ def validar_credenciais_assinatura(key: Path, cert: Path):
 
 def assinar_v1(apk: Path, saida: Path):
     log('assinando APK (v1 JAR signing, RSA 2048 + SHA-256)…')
-    work = Path(tempfile.mkdtemp(prefix='sign-'))
+    work = Path(tempfile.mkdtemp(prefix='.apk-sign-', dir=ROOT))
     key = work / 'key.pem'
     cert = work / 'cert.pem'
     signing_key = os.environ.get('APK_SIGNING_PRIVATE_KEY')
@@ -341,7 +341,7 @@ def main():
 
     gerar_icone_res()
 
-    with tempfile.TemporaryDirectory(prefix='apkbuild-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='.apk-build-', dir=ROOT) as tmp:
         work = Path(tmp)
         classes = compilar_java(java, work)
         dex = gerar_dex(java, classes, work)

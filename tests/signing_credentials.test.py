@@ -17,7 +17,7 @@ SPEC.loader.exec_module(BUILD_APK)
 class SigningCredentialsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary_directory = tempfile.TemporaryDirectory()
+        cls.temporary_directory = tempfile.TemporaryDirectory(dir=BUILD_SCRIPT.parents[1])
         cls.directory = Path(cls.temporary_directory.name)
         cls.key = cls.directory / 'original-key.pem'
         cls.cert = cls.directory / 'original-cert.pem'

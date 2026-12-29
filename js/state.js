@@ -62,10 +62,11 @@ function emprestimoLiberado() {
 
 /* ---------- Patrimônio ---------- */
 function patrimonio() {
-  return state.cash + ATIVOS.reduce((s, a) => {
+  const ativos = state.cash + ATIVOS.reduce((s, a) => {
     const q = state.posicoes[a.id] || 0;
     return s + q * a.preco;
   }, 0);
+  return ativos - state.divida;
 }
 
 function lucroTotal() { return patrimonio() - CONFIG.cashInicial; }
