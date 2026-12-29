@@ -134,7 +134,10 @@ function cancelarOrdem(idx) {
 
 /* ---------- Empréstimo ---------- */
 function maximoEmprestimo() {
-  return Math.floor(patrimonio() * CONFIG.emprestimo.maxPorPatrimonio);
+  const ativos = patrimonio() + state.divida;
+  return Math.max(0, Math.floor(
+    ativos * CONFIG.emprestimo.maxPorPatrimonio - state.divida
+  ));
 }
 
 function pegarEmprestimo(valor) {
@@ -169,7 +172,6 @@ function pagarEmprestimo(valor) {
 function processarDivida() {
   if (state.divida <= 0) return;
   const juros = state.divida * CONFIG.emprestimo.jurosMes;
-  state.divida += juros;
 
   if (state.cash >= juros) {
     state.cash -= juros;
@@ -179,6 +181,7 @@ function processarDivida() {
 
   // caixa insuficiente: vende posições (maior primeiro) para cobrir
   let falta = juros - state.cash;
+  const valorCobertura = falta;
   state.cash = 0;
   const ordenados = ATIVOS
     .filter((a) => (state.posicoes[a.id] || 0) > 0)
@@ -198,12 +201,14 @@ function processarDivida() {
 
   if (falta > 0.01) {
     // MARGIN CALL — perde parte do patrimônio e zera a dívida
-    const multa = patrimonio() * CONFIG.emprestimo.multaMarginCall;
-    liquidarTudoPara(multa + falta);
+    const multa = Math.max(0, patrimonio()) * CONFIG.emprestimo.multaMarginCall;
+    liquidarTudoPara(Infinity);
+    state.cash = Math.max(0, state.cash - state.divida - multa);
     state.divida = 0;
     adicionarEvento(`🚨 MARGIN CALL! Empréstimo liquidado e ${fmtBRL(multa)} de perda na multa.`, 'sell');
     Efeitos.erro();
   } else {
+    state.cash = Math.max(0, state.cash - valorCobertura);
     adicionarEvento(`🏦 Juros de ${fmtBRL(juros)} cobertos via liquidação. Dívida: ${fmtBRL(state.divida)}.`, 'event');
   }
 }

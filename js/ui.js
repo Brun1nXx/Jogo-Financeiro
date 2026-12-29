@@ -569,7 +569,7 @@ function abrirEscolha(evento, aoEscolher) {
    ============================================================ */
 function abrirEmprestimo() {
   const max = maximoEmprestimo();
-  $('#loanMax').textContent = `Máximo: ${fmtBRL(max)} (50% do patrimônio)`;
+  $('#loanMax').textContent = `Disponível: ${fmtBRL(max)} (limite total de 50% dos ativos)`;
   $('#loanValue').value = Math.floor(max / 100) * 100 || '';
   $('#loanValue').max = max;
   $('#loanDivida').textContent = state.divida > 0

@@ -15,7 +15,7 @@ const CONFIG = {
   emprestimo: {
     liberadoNaFase: 2,   // fase índice 1 (Mercado à Vista)
     jurosMes: 0.025,     // 2,5% ao mês sobre a dívida
-    maxPorPatrimonio: 0.5, // até 50% do patrimônio
+    maxPorPatrimonio: 0.5, // dívida total de até 50% dos ativos brutos
     multaMarginCall: 0.30, // perde 30% do patrimônio na chamada de margem
   },
 
